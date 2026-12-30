@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ducksellite: watch your agent pick the best service</title>
+<meta name="description" content="Ask about any place on Earth and watch an agent find and pick the best service for each part of the answer, live.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky" aria-label="A globe with one duck satellite in orbit for every service"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<header>
+  <h1><img src="icon.svg" alt="" width="34" height="34"> Ducksellite</h1>
+  <p id="count">Loading the orbit…</p>
+</header>
+<main>
+  <form id="ask">
+    <label for="question">Ask about any place on Earth</label>
+    <div class="row">
+      <input id="question" name="question" maxlength="200" autocomplete="off" placeholder="What is 50,000 worth in Tokyo, and will it rain?" required>
+      <button id="go">Ask</button>
+    </div>
+    <div id="ideas" class="chips"></div>
+  </form>
+  <section id="answers" aria-live="polite"></section>
+  <details id="flight" open>
+    <summary>Flight log <span id="tally"></span></summary>
+    <ol id="log"></ol>
+  </details>
+</main>
+<footer>Every duck is a real service behind <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a>. The agent asks Produck who can do each job, then flies the best one.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
