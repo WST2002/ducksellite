@@ -1,7 +1,9 @@
 import * as THREE from './vendor/three.module.min.js'
 
 const IDEAS = ['What is 50,000 worth in Tokyo, and will it rain?', 'Tell me about Reykjavik and its weather', 'Companies and research in Zurich', 'Open source and weather in Nairobi']
-const SHADES = { idle: 0xf4f4f1, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
+// One duck per job. The services behind each job are found through Produck when a question comes in.
+const CREW = [['place', 'Location'], ['weather', 'Weather'], ['money', 'Money'], ['about', 'About'], ['companies', 'Companies'], ['research', 'Research'], ['code', 'Open source']]
+const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -73,7 +75,7 @@ function duckSatellite() {
 // The planet is a duck: the world map is its body, so every place keeps its true spot, and its head turns to watch you.
 const face = new THREE.Group()
 function planetDuck() {
-  const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.55, emissive: 0xf4f4f1, emissiveIntensity: 0.22 })
+  const white = new THREE.MeshStandardMaterial({ color: 0xffd84a, roughness: 0.5, emissive: 0xffd84a, emissiveIntensity: 0.28 })
   const orange = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5, emissive: 0xff7a1a, emissiveIntensity: 0.3 })
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 40, 28), white)
   const beak = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), orange)
@@ -107,29 +109,30 @@ let aim = null
 let held = null
 
 function launch(services) {
-  services.forEach((service, index) => {
+  for (const service of services) names.set(service.id, service.name)
+  CREW.forEach(([id, label], index) => {
     const duck = duckSatellite()
-    duck.scale.setScalar(0.04)
-    const tilt = new THREE.Group()
-    tilt.rotation.set(((index * 0.618034) % 1) * Math.PI, 0, ((index * 0.381966) % 1) * Math.PI)
-    tilt.add(duck)
-    scene.add(tilt)
-    const tag = Object.assign(document.createElement('div'), { className: 'tag', textContent: service.name, hidden: true })
+    const ring = new THREE.Group()
+    ring.rotation.set(0.42, 0, 0.16)
+    ring.add(duck)
+    scene.add(ring)
+    const tag = make('div', label, 'tag')
     $('tags').append(tag)
-    ducks.set(service.id, { ...service, duck, tag, radius: 1.95 + (index % 4) * 0.2, speed: 0.1 + ((index * 7) % 5) * 0.022, angle: index * 2.399963, state: 'idle' })
+    ducks.set(id, { id, label, duck, tag, radius: 2.05, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
+    mark(id, 'idle')
   })
-  $('count').textContent = `${services.length} services in orbit`
+  $('count').textContent = `${CREW.length} ducks, one per job · ${services.length} services behind them`
 }
 
-function mark(id, state) {
+function mark(id, state, doing) {
   const sat = ducks.get(id)
   if (!sat) return
   sat.state = state
   sat.duck.userData.skin.color.setHex(SHADES[state])
   sat.duck.userData.skin.emissive.setHex(SHADES[state])
-  sat.duck.userData.skin.emissiveIntensity = state === 'answer' || state === 'fail' || state === 'try' ? 0.7 : 0.3
-  sat.duck.scale.setScalar(state === 'idle' || state === 'skip' ? 0.04 : 0.062)
-  sat.tag.hidden = state === 'idle' || state === 'skip' || state === 'found'
+  sat.duck.userData.skin.emissiveIntensity = state === 'idle' ? 0.3 : 0.7
+  sat.duck.scale.setScalar(state === 'idle' ? 0.085 : 0.11)
+  sat.tag.textContent = doing ? `${sat.label}: ${doing}` : sat.label
   sat.tag.className = `tag ${state}`
 }
 
@@ -167,7 +170,7 @@ function frame(time) {
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
     sat.duck.position.set(Math.cos(angle) * sat.radius, 0, Math.sin(angle) * sat.radius)
     sat.duck.rotation.y = -angle - Math.PI / 2
-    if (!sat.tag.hidden) {
+    {
       sat.duck.getWorldPosition(here).project(camera)
       sat.tag.style.left = `${((here.x + 1) / 2) * width}px`
       sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
@@ -196,7 +199,8 @@ sky.addEventListener('pointerup', () => { held = null })
 sky.addEventListener('wheel', (event) => { view.distance = Math.max(4.2, Math.min(9, view.distance + event.deltaY * 0.003)) }, { passive: true })
 
 const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' })
-const nameOf = (id) => ducks.get(id)?.name ?? id
+const names = new Map()
+const nameOf = (id) => names.get(id) ?? id
 const labels = {}
 const grounded = new Set()
 let asked = ''
@@ -219,13 +223,13 @@ function card(label, text, via, none) {
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 
 const SHOW = {
-  found: (e) => { labels[e.job] = e.label; e.services.forEach((s) => ducks.get(s.id)?.state === 'idle' && mark(s.id, 'found')); say(`${e.label}: Produck suggests ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
-  skip: (e) => { mark(e.service, 'skip'); say(`${nameOf(e.service)} skipped: ${e.why}`) },
-  try: (e) => { mark(e.service, 'try'); say(`Flying ${nameOf(e.service)}…`) },
-  fail: (e) => { mark(e.service, 'fail'); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
-  spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon } },
-  answer: (e) => { mark(e.service, 'answer'); if (e.job !== 'place') { beam(e.service); card(e.label, e.text, e) } say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { if (e.job !== 'place') card(labels[e.job] ?? e.job, e.why, null, true); else card('Location', 'I could not find that place. Check the spelling and try again.', null, true); say(e.why, 'nobody') },
+  found: (e) => { labels[e.job] = e.label; mark(e.job, 'found', 'asking Produck'); say(`${e.label}: Produck suggests ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
+  try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
+  fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
+  spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
+  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); if (e.job !== 'place') card(e.label, e.text, e); say(`${e.label} answered by ${e.name}`, 'answer') },
+  nobody: (e) => { mark(e.job, 'fail', 'no service could answer'); if (e.job !== 'place') card(labels[e.job] ?? e.job, e.why, null, true); else card('Location', 'I could not find that place. Check the spelling and try again.', null, true); say(e.why, 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
   done: (e) => { $('tally').textContent = `${e.requests} requests through Produck` }
 }
