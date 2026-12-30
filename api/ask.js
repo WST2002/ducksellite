@@ -2,12 +2,17 @@ import { Agent } from '../lib/agent.js'
 import { Produck } from '../lib/produck.js'
 
 const PER_MINUTE = 8
+const EVERYONE_PER_MINUTE = Number(process.env.ASKS_PER_MINUTE ?? 60)
 const hits = new Map()
+let everyone = []
 let agent
 
 function allowed(who, now = Date.now()) {
   const recent = (hits.get(who) ?? []).filter((at) => now - at < 60000)
-  if (recent.length >= PER_MINUTE) return false
+  everyone = everyone.filter((at) => now - at < 60000)
+  // The shared cap holds even when a caller invents a new address for every request.
+  if (recent.length >= PER_MINUTE || everyone.length >= EVERYONE_PER_MINUTE) return false
+  everyone.push(now)
   hits.set(who, [...recent, now])
   if (hits.size > 5000) hits.clear()
   return true
@@ -35,7 +40,7 @@ export default async function ask(request, response) {
   } catch {
     return refuse(400, 'Send JSON like {"question":"weather in Tokyo"}')
   }
-  agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY }) })
+  agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   await agent.ask(input, (event) => response.write(`${JSON.stringify(event)}\n`))
   response.end()
