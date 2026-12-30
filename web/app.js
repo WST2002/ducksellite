@@ -140,7 +140,8 @@ function mark(id, state, doing) {
   sat.duck.userData.skin.emissive.setHex(SHADES[state])
   sat.duck.userData.skin.emissiveIntensity = state === 'idle' ? 0.3 : 0.7
   sat.duck.scale.setScalar(state === 'idle' ? 0.085 : 0.11)
-  sat.tag.textContent = doing ? `${sat.label}: ${doing}` : sat.label
+  // On a narrow screen the colour of the tag tells the state; the service name is on the card below.
+  sat.tag.textContent = doing && innerWidth >= 600 ? `${sat.label}: ${doing}` : sat.label
   sat.tag.className = `tag ${state}`
 }
 
