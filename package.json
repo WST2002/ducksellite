@@ -1,0 +1,14 @@
+{
+  "name": "ducksellite",
+  "version": "0.1.0",
+  "description": "Ask about any place on Earth and watch your agent pick the best service for the job, live.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "test": "node --test test/"
+  }
+}
