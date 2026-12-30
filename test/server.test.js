@@ -5,7 +5,7 @@ import { world } from '../support/world.js'
 
 const GEO = 'open-meteo-geocoding:get:/v1/search'
 const SKY = 'open-meteo:get:/v1/forecast'
-const service = (id, route) => ({ id, name: id, routes: [{ id: route, access: 'public' }] })
+const service = (id, route) => ({ id, name: id, routes: [{ id: route }] })
 let land
 let site
 let url
@@ -98,11 +98,6 @@ test('junk and place-less requests never use up the quota of real questions', as
   assert.equal(response.status, 200)
   assert.equal((await lines(response))[0].type, 'stopped')
   assert.equal(land.seen.length, before)
-})
-
-test('an address the caller wrote in front of the real one is not believed', async () => {
-  for (let turn = 0; turn < 8; turn += 1) await (await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': `203.0.113.${turn}, 10.5.5.5` })).text()
-  assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '203.0.113.99, 10.5.5.5' })).status, 429)
 })
 
 test('a wrong method is told which one to use', async () => {

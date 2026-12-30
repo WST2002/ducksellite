@@ -5,7 +5,7 @@ const HOMES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD']
 const FIRST = ['weather', 'money', 'about']
 // One duck per job. The services behind each job are found through Produck when a question comes in.
 const CREW = [['place', 'Location'], ['weather', 'Weather'], ['money', 'Money'], ['about', 'About'], ['companies', 'Companies'], ['research', 'Research'], ['code', 'Open source']]
-const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
+const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -83,9 +83,9 @@ function duckSatellite() {
 // The planet is a duck: the world map is its body, so every place keeps its true spot, and its head turns to watch you.
 const face = new THREE.Group()
 function planetDuck() {
-  const white = new THREE.MeshStandardMaterial({ color: 0xffd84a, roughness: 0.5, emissive: 0xffd84a, emissiveIntensity: 0.28 })
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffd84a, roughness: 0.5, emissive: 0xffd84a, emissiveIntensity: 0.28 })
   const orange = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5, emissive: 0xff7a1a, emissiveIntensity: 0.3 })
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 40, 28), white)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 40, 28), yellow)
   const beak = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), orange)
   beak.scale.set(1.1, 0.4, 1.5)
   beak.position.set(0, -0.06, 0.46)
@@ -116,8 +116,7 @@ let view = { lon: 100, lat: 14, distance: 6.6 }
 let aim = null
 let held = null
 
-function launch(services) {
-  for (const service of services) names.set(service.id, service.name)
+function launch() {
   CREW.forEach(([id, label], index) => {
     const duck = duckSatellite()
     const ring = new THREE.Group()
@@ -129,7 +128,7 @@ function launch(services) {
     ducks.set(id, { id, label, duck, tag, radius: 2.05, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
     mark(id, 'idle')
   })
-  $('count').textContent = `${CREW.length} ducks, one per job · each service picked live through Produck`
+  $('count').textContent = `${CREW.length} ducks, one per job · each service found through Produck`
 }
 
 function mark(id, state, doing) {
@@ -181,13 +180,11 @@ function frame(time) {
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
     sat.duck.position.set(Math.cos(angle) * sat.radius, 0, Math.sin(angle) * sat.radius)
     sat.duck.rotation.y = -angle - Math.PI / 2
-    {
-      sat.duck.getWorldPosition(here).project(camera)
-      const half = sat.tag.offsetWidth / 2 + 6
-      sat.tag.style.left = `${Math.max(half, Math.min(width - half, ((here.x + 1) / 2) * width))}px`
-      sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
-      sat.tag.style.opacity = here.z < 1 ? 1 : 0
-    }
+    sat.duck.getWorldPosition(here).project(camera)
+    const half = sat.tag.offsetWidth / 2 + 6
+    sat.tag.style.left = `${Math.max(half, Math.min(width - half, ((here.x + 1) / 2) * width))}px`
+    sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
+    sat.tag.style.opacity = here.z < 1 ? 1 : 0
   }
   for (const { line, sat } of beams) {
     sat.duck.getWorldPosition(here)
@@ -218,34 +215,39 @@ const grounded = new Map()
 let asked = null
 let busy = false
 
-function card(label, text, via, none) {
+function card(label, text, via, none, fixed) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
   if (via) {
     const small = make('small', 'Answered by ')
     small.append(make('b', via.name), ` · ${(via.ms / 1000).toFixed(1)} s`)
     if (via.note) article.append(make('p', via.note, 'note'))
-    const ground = make('button', `Ground ${via.name} and ask again`, 'ground')
-    ground.type = 'button'
-    ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
-    ground.disabled = busy
-    article.append(small, ground)
+    article.append(small)
+    if (!fixed) {
+      const ground = make('button', `Try without ${via.name}`, 'ground')
+      ground.type = 'button'
+      ground.title = 'Ask again with this service taken away, to see who answers instead'
+      ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
+      ground.disabled = busy
+      article.append(ground)
+    }
   }
   $('answers').append(article)
+  if (innerWidth < 760 && $('answers').childElementCount === 1) article.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
 }
 
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 
 const SHOW = {
-  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: Produck suggests ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: Produck lists ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
-  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e); say(`${e.label} answered by ${e.name}`, 'answer') },
+  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place'); say(`${e.label} answered by ${e.name}`, 'answer') },
   nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
-  done: (e) => { finished = true; $('tally').textContent = `${e.requests} requests through Produck` }
+  done: (e) => { finished = true; $('tally').textContent = `${e.requests} calls to Produck` }
 }
 
 const settle = () => { for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle') }
@@ -259,6 +261,7 @@ let finished = false
 // One question at a time: the form is locked until the answer has finished streaming.
 async function ask(wanted, keepGrounded = false) {
   if (busy) return
+  const focused = document.activeElement
   lock(true)
   finished = false
   if (!keepGrounded) grounded.clear()
@@ -268,8 +271,8 @@ async function ask(wanted, keepGrounded = false) {
   $('log').replaceChildren()
   $('tally').textContent = 'working…'
   if (grounded.size) {
-    const row = make('p', `Grounded for this question: ${[...grounded.values()].join(', ')}. `, 'grounded')
-    const free = make('button', 'Release all')
+    const row = make('p', `Asked without: ${[...grounded.values()].join(', ')}. `, 'grounded')
+    const free = make('button', 'Use them again')
     free.type = 'button'
     free.disabled = true
     free.addEventListener('click', () => ask(asked))
@@ -298,13 +301,18 @@ async function ask(wanted, keepGrounded = false) {
     card('Stopped early', 'The connection dropped before every duck was back. Send them again.', null, true)
   } finally {
     lock(false)
+    purse()
     if ($('tally').textContent === 'working…') $('tally').textContent = ''
+    // Keyboard and screen-reader users continue from where they were, or from the answers if that control is gone.
+    if (focused?.isConnected && focused !== document.body) focused.focus()
+    else $('answers').focus()
   }
 }
 
 const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
 const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), amount: Number($('amount').value) || undefined, currency: $('currency').value })
-const purse = () => { $('purse').hidden = !chosen().includes('money') }
+const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
+const refuse = (why) => { $('answers').replaceChildren(); card('Not sent', why, null, true) }
 
 for (const [id, label] of CREW.slice(1)) {
   const button = make('button', label)
@@ -314,18 +322,23 @@ for (const [id, label] of CREW.slice(1)) {
   $('jobs').append(button)
 }
 for (const code of HOMES) $('currency').append(Object.assign(make('option', code), { value: code }))
-$('ask').addEventListener('submit', (event) => { event.preventDefault(); if ($('place').value.trim()) ask(wantedNow()) })
+$('ask').addEventListener('submit', (event) => {
+  event.preventDefault()
+  if (!$('place').value.trim()) return refuse('Name a place, like Tokyo')
+  if (!chosen().length) return refuse('Tick at least one thing you need to know')
+  ask(wantedNow())
+})
 for (const idea of IDEAS) {
   const chip = make('button', idea)
   chip.type = 'button'
-  chip.addEventListener('click', () => { $('place').value = idea; ask(wantedNow()) })
+  chip.addEventListener('click', () => { $('place').value = idea; $('ask').requestSubmit() })
   $('ideas').append(chip)
 }
 
 try {
-  const [services, rings] = await Promise.all(['data/services.json', 'data/land.json'].map((file) => fetch(file).then((reply) => reply.json())))
+  const rings = await fetch('data/land.json').then((reply) => reply.json())
   earth.material = new THREE.MeshStandardMaterial({ map: paintEarth(rings), roughness: 0.85 })
-  launch(services)
+  launch()
   if (!renderer) $('count').textContent = 'The 3D view needs WebGL. Answers still work.'
   else requestAnimationFrame(frame)
 } catch {

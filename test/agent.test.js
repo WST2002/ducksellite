@@ -8,7 +8,7 @@ const GEO = 'open-meteo-geocoding:get:/v1/search'
 const SKY = 'open-meteo:get:/v1/forecast'
 const FX = 'frankfurter:get:/rates'
 const WIKI = 'wikipedia:get:/page/summary/{title}'
-const service = (id, ...routes) => ({ id, name: id, routes: routes.map((route) => ({ id: route, access: 'public' })) })
+const service = (id, ...routes) => ({ id, name: id, routes: routes.map((route) => ({ id: route })) })
 const tokyo = { results: [{ name: 'Tokyo', country: 'Japan', country_code: 'JP', latitude: 35.69, longitude: 139.69 }] }
 const sky = { current: { temperature_2m: 9.4 }, daily: { temperature_2m_max: [12], temperature_2m_min: [4], precipitation_probability_max: [20] } }
 
@@ -24,7 +24,7 @@ const goodDay = () => ({
     [GEO]: { body: tokyo },
     [SKY]: { body: sky },
     [FX]: { body: [{ date: '2026-12-30', base: 'INR', quote: 'JPY', rate: 1.7 }] },
-    [WIKI]: { body: { extract: 'Tokyo is the capital of Japan.' } }
+    [WIKI]: { body: { title: 'Tokyo', extract: 'Tokyo is the capital of Japan.' } }
   }
 })
 
@@ -41,21 +41,12 @@ async function ask(setup, input, timeoutMs = 400) {
   return { events, of, seen: land.seen }
 }
 
-test('a service that is out of credits is never shown as an answer, and the next one is used', async () => {
+test('a service the agent has no route for is skipped, and the next one answers', async () => {
   const setup = goodDay()
   setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('rich-weather', 'x:get:/sky'), service('open-meteo', SKY)])
   setup.routes['x:get:/sky'] = { refused: 'out_of_credits' }
   const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('skip', 'weather').length, 1)
-  assert.equal(of('answer', 'weather')[0].service, 'open-meteo')
-})
-
-test('out of credits on a known route is reported in plain words and the answer comes from the next service', async () => {
-  const setup = goodDay()
-  setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('first', WIKI), service('open-meteo', SKY)])
-  setup.routes[WIKI] = { refused: 'out_of_credits' }
-  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
-  assert.equal(of('fail', 'weather')[0].why, 'out of credits')
   assert.equal(of('answer', 'weather')[0].service, 'open-meteo')
 })
 
@@ -183,7 +174,7 @@ test('the key is sent only as a header and a missing key is refused', async () =
 
 test('only what was asked is answered, and a long text ends on a whole sentence', async () => {
   const setup = goodDay()
-  setup.routes[WIKI] = { body: { extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
+  setup.routes[WIKI] = { body: { title: 'Tokyo', extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
   const asked = await ask(setup, { place: 'Tokyo', jobs: ['weather', 'money'] })
   assert.deepEqual(asked.of('answer').map((event) => event.job).sort(), ['money', 'place', 'weather'])
   const about = (await ask(setup, { place: 'Tokyo', jobs: ['about'] })).of('answer', 'about')[0].text

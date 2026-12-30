@@ -8,6 +8,7 @@ export async function world({ search = {}, routes = {} } = {}) {
     let raw = ''
     request.on('data', (chunk) => (raw += chunk))
     request.on('end', () => {
+      if (!/^Bearer \S+$/.test(request.headers.authorization ?? '')) return response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"invalid_api_key"}')
       const { id, params } = JSON.parse(raw)
       const code = params.arguments.code
       const send = (made) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result: { structuredContent: made, isError: Boolean(made.error) } }))

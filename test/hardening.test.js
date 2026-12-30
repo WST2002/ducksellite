@@ -55,8 +55,14 @@ test('weather drops any daily value that cannot be true and keeps the rest', () 
 })
 
 test('a disambiguation page is not an answer', () => {
-  assert.equal(PILOTS[WIKI].read({ type: 'disambiguation', extract: 'Georgia most commonly refers to:' }), null)
-  assert.equal(PILOTS[WIKI].read({ type: 'standard', extract: 'Georgia is a country.' }).text, 'Georgia is a country.')
+  const asked = { place: 'Georgia', spot: { name: 'Georgia' } }
+  assert.equal(PILOTS[WIKI].read({ type: 'disambiguation', title: 'Georgia', extract: 'Georgia most commonly refers to:' }, asked), null)
+  assert.equal(PILOTS[WIKI].read({ type: 'standard', title: 'Georgia (country)', extract: 'Georgia is a country.' }, asked).text, 'Georgia is a country.')
+  assert.equal(PILOTS[WIKI].read({ type: 'standard', title: 'Georgia', extract: 'Georgia may refer to: Georgia (country), Georgia (U.S. state)' }, asked), null)
+  assert.equal(PILOTS[WIKI].read({ type: 'standard', title: 'Banana', extract: 'A banana is a fruit.' }, asked), null)
+  assert.equal(PILOTS[WIKI].read({ type: 'standard', title: 'Georgia', extract: '<b>Georgia</b> is a <i>country</i>.' }, asked).text, 'Georgia is a country .')
+  assert.equal(PILOTS[WIKI].read({ title: 'Reykjavík', extract: 'Reykjavík is a city.' }, { spot: { name: 'Reykjavik' } }).text, 'Reykjavík is a city.')
+  assert.equal(PILOTS[WIKI].fill({ spot: { name: 'x/../y?z#w' } }), null)
 })
 
 test('a malformed service list from Produck costs one service, never the whole answer', async () => {
@@ -137,21 +143,6 @@ test('the MCP tool answers through the router and names what it skipped', async 
   }
 })
 
-test('what the form sends is used as it is, and anything odd falls back to a safe value', async () => {
-  const setup = () => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('frankfurter', FX), service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { body: { current: { temperature_2m: 9 } } }, [FX]: (asked) => ({ body: [{ base: asked.query.base, quote: 'JPY', rate: 2 }] }) } })
-  const text = async (input) => (await run(setup(), input)).of('answer', 'money')[0].text
-  assert.equal(await text({ place: 'Tokyo', jobs: ['money'], amount: 250, currency: 'EUR' }), '250 EUR = 500 JPY')
-  for (const amount of ['500', -5, 0, NaN, Infinity, 1e13, null, {}]) assert.equal(await text({ place: 'Tokyo', jobs: ['money'], amount }), '1,000 INR = 2,000 JPY', String(amount))
-  for (const currency of ['XXX', 'usd', 5, null, ['USD']]) assert.equal(await text({ place: 'Tokyo', jobs: ['money'], currency }), '1,000 INR = 2,000 JPY', String(currency))
-  const jobs = async (asked) => (await run(setup(), { place: 'Tokyo', jobs: asked })).of('found').map((event) => event.job).filter((job) => job !== 'place').sort().join()
-  assert.equal(await jobs(['weather', 'weather', 'nonsense', 7, null]), 'weather')
-  assert.equal(await jobs('weather'), 'about,money,weather')
-  assert.equal(await jobs([]), 'about,money,weather')
-  const tidy = await run(setup(), { place: '  To\u200bkyo\n\t ', jobs: ['weather'] })
-  assert.equal(tidy.seen.find((hit) => hit.route_id === GEO).query.name, 'To kyo')
-  assert.match((await run(setup(), { place: 'x'.repeat(61) })).of('stopped')[0].why, /place under 60/)
-})
-
 test('the same service listed many times is flown once', async () => {
   const setup = { search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [1, 2, 3, 4, 5].map(() => service('bad', SKY)).concat(service('good', 'frankfurter:get:/rates'))), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { status: 500, body: {} } } }
   const { of } = await run(setup, { place: 'Tokyo', jobs: ['weather'] })
@@ -176,7 +167,10 @@ test('numbers are shown the way a person reads them', () => {
   assert.equal(sky({ temperature_2m: 9.400000000000001 }).text, '9.4°C now')
   assert.equal(sky({ temperature_2m: -0.01 }).text, '0°C now')
   assert.equal(sky({ temperature_2m: 5 }, { temperature_2m_max: [1e-7], temperature_2m_min: [-1e-7], precipitation_probability_max: [33.33333] }).text, '5°C now, 0° to 0° today, 33% chance of rain')
-  assert.equal(sky({ temperature_2m: 5, time: '2026-12-31T25:99' }).note, null)
+  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T25:99` }).note, null)
+  assert.equal(sky({ temperature_2m: 5, time: '2019-06-01T03:00' }).note, null)
+  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'Measured at 03:00 local time · Tip: pack a warm jacket'.replace(' · Tip: pack a warm jacket', ''))
+  assert.equal(sky({ temperature_2m: 60 }, { temperature_2m_max: [10], temperature_2m_min: [-5] }).text, '60°C now')
   const facts = { home: 'USD', amount: 5, spot: { countryCode: 'JP' } }
   const fx = (row) => PILOTS[FX].read([{ base: 'USD', quote: 'JPY', ...row }], facts)
   assert.equal(fx({ rate: 1e-320 }), null)
@@ -186,15 +180,15 @@ test('numbers are shown the way a person reads them', () => {
 
 test('lists stay short, agree with their count and carry no hidden characters', () => {
   const gleif = (total, names) => PILOTS['gleif:get:/lei-records'].read({ meta: { pagination: { total } }, data: names.map((name) => ({ attributes: { entity: { legalName: { name } } } })) })
-  assert.equal(gleif(1, ['Solo Ltd', 'B', 'C', 'D', 'E', 'F']).text, '1 registered company matches, for example Solo Ltd')
+  assert.equal(gleif(1, ['Solo Ltd', 'B', 'C', 'D', 'E', 'F']).text, '1 registered company has this name in its records, for example Solo Ltd')
   assert.equal(gleif(1.5, ['A']), null)
   assert.ok(gleif(5000, Array.from({ length: 5000 }, (_, at) => `Company ${at}`)).text.length < 120)
-  assert.equal(gleif(2, ['A\u0000B\u202eC\nD', 'E']).text, '2 registered companies match, for example A B C D; E')
+  assert.equal(gleif(2, ['A\u0000B\u202eC\nD', 'E']).text, '2 registered companies have this name in their records, for example A B C D; E')
   const hub = PILOTS['github:get:/search/repositories'].read({ total_count: 20000, items: Array.from({ length: 20000 }, (_, at) => ({ full_name: `o/r${at}` })) })
-  assert.equal(hub.text, '20,000 open source projects, for example o/r0; o/r1; o/r2')
-  assert.equal(PILOTS['openalex:get:/works'].read({ meta: { count: 1 }, results: [{ title: 'One' }, { title: 'Two' }] }).text, '1 research paper mentions it, for example One')
-  assert.equal(PILOTS[WIKI].read({ type: 'standard', extract: 'Springs may refer to:' }), null)
-  assert.equal(PILOTS[WIKI].read({ type: 'Disambiguation', extract: 'Georgia is a name.' }), null)
+  assert.equal(hub.text, '20,000 open source projects use this name, for example o/r0; o/r1; o/r2')
+  assert.equal(PILOTS['openalex:get:/works'].read({ meta: { count: 1 }, results: [{ title: 'One' }, { title: 'Two' }] }).text, '1 research paper mentions this name, for example One')
+  assert.equal(gleif(0, ['Ghost Ltd']), null)
+  assert.equal(PILOTS[WIKI].read({ type: 'Disambiguation', title: 'Georgia', extract: 'Georgia is a name.' }, { spot: { name: 'Georgia' } }), null)
   const place = PILOTS[GEO].read({ results: [{ name: 'Springfield', admin1: 'Illinois', country: 'United States', country_code: 'US', latitude: 39.8, longitude: -89.64 }] })
   assert.equal(place.text, 'Springfield, Illinois, United States')
   assert.equal(place.note, '39.8°N, 89.6°W')
@@ -220,4 +214,186 @@ test('the MCP tool does not call a correct reply an error, and does not run a ca
   } finally {
     await land.close()
   }
+})
+
+const SETUP = () => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('frankfurter', FX), service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { body: { current: { temperature_2m: 9 } } }, [FX]: (asked) => ({ body: [{ base: asked.query.base, quote: 'JPY', rate: 2 }] }) } })
+
+test('what is sent is used as it is, and anything that is not valid is refused in plain words', async () => {
+  const text = async (input) => (await run(SETUP(), input)).of('answer', 'money')[0].text
+  assert.equal(await text({ place: 'Tokyo', jobs: ['money'], amount: 250, currency: 'EUR' }), '250 EUR = 500 JPY')
+  assert.equal(await text({ place: 'Tokyo', jobs: ['money'] }), '1,000 INR = 2,000 JPY')
+  const stopped = async (input) => { const made = await run(SETUP(), { place: 'Tokyo', ...input }); assert.equal(made.seen.length, 0); return made.of('stopped')[0].why }
+  for (const amount of ['500', -5, 0, NaN, Infinity, 1e13, 5e-324, {}]) assert.match(await stopped({ amount }), /budget must be a number/, String(amount))
+  for (const currency of ['XXX', 'usd', 5, ['USD']]) assert.match(await stopped({ currency }), /currency must be one of: INR, USD/, String(currency))
+  for (const jobs of [[], ['wether'], 'money', [7, {}], ['constructor']]) assert.match(await stopped({ jobs }), /Choose at least one of: weather, money/, JSON.stringify(jobs))
+  assert.match((await run(SETUP(), { place: 'x'.repeat(61) })).of('stopped')[0].why, /60 characters or fewer/)
+  assert.equal((await run(SETUP(), { place: '🦆'.repeat(60), jobs: ['weather'] })).of('stopped').length, 0)
+  const tidy = await run(SETUP(), { place: '  To\u200bkyo\n\t ', jobs: ['weather'] })
+  assert.equal(tidy.seen.find((hit) => hit.route_id === GEO).query.name, 'To kyo')
+  const jobs = (await run(SETUP(), { place: 'Tokyo', jobs: ['weather', 'weather', 'nonsense'] })).of('found').map((event) => event.job).join()
+  assert.equal(jobs, 'place,weather')
+})
+
+test('a job flies only its own kind of route, whatever Produck ranks for it', async () => {
+  const mixed = { search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('geo', GEO), service('wikipedia', WIKI), service('frankfurter', FX), service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { body: { current: { temperature_2m: 9 } } }, [WIKI]: { body: { title: 'Somewhere', extract: 'Somewhere is a place.' } } } }
+  const { of, seen } = await run(mixed, { place: 'Tokyo', jobs: ['weather', 'research', 'companies'] })
+  assert.equal(of('answer', 'weather')[0].service, 'open-meteo')
+  assert.equal(of('answer', 'research').length + of('answer', 'companies').length, 0)
+  assert.equal(of('nobody', 'research').length, 1)
+  assert.deepEqual(seen.filter((hit) => hit.tool === 'execute').map((hit) => hit.route_id), [GEO, SKY])
+})
+
+test('no more than four services are flown for one job', async () => {
+  const TWELVE = 'twelve-data:get:/exchange_rate'
+  const setup = { search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => service(id, TWELVE))), routes: { [GEO]: { body: spotIn('JP') }, [TWELVE]: { status: 500, body: {} } } }
+  const { of, seen } = await run(setup, { place: 'Tokyo', jobs: ['money'] })
+  assert.equal(of('try', 'money').length, 4)
+  assert.equal(seen.filter((hit) => hit.route_id === TWELVE).length, 4)
+  assert.equal(of('nobody', 'money').length, 1)
+})
+
+test('a service whose routes could not be read is named so, and the list is asked again', async () => {
+  let turn = 0
+  const land = await world({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : (turn += 1) === 1 ? [{ id: 'open-meteo', name: 'Open-Meteo', unread: true, routes: [] }, service('other')] : [service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { body: { current: { temperature_2m: 9 } } } } })
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }) })
+    const events = []
+    await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
+    assert.equal(events.find((event) => event.type === 'skip').why, 'its routes could not be read')
+    await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
+    assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'weather').length, 1)
+  } finally {
+    await land.close()
+  }
+})
+
+test('when the visitor leaves while the place is looked up, no job is started', async () => {
+  let open = true
+  const setup = SETUP()
+  setup.routes[GEO] = () => { open = false; return { body: spotIn('JP') } }
+  const { seen } = await run(setup, { place: 'Tokyo', jobs: ['weather', 'money'] }, { alive: () => open })
+  assert.equal(seen.length, 2)
+})
+
+test('money knows the currency of the places people travel to', async () => {
+  const { currencyOf } = await import('../lib/money.js')
+  for (const [code, currency] of [['BG', 'EUR'], ['KH', 'KHR'], ['CU', 'CUP'], ['FJ', 'FJD'], ['SN', 'XOF'], ['MO', 'MOP'], ['UY', 'UYU'], ['jp', 'JPY']]) assert.equal(currencyOf(code), currency)
+  for (const code of ['ZZ', 'constructor', '__proto__', null, undefined, 5]) assert.equal(currencyOf(code), null)
+})
+
+// A bare server that answers the router's address in any way a test needs.
+async function raw(handler) {
+  const { default: http } = await import('node:http')
+  const hits = []
+  const server = http.createServer((request, response) => { hits.push(request.headers); request.resume().on('end', () => handler(response, hits.length)) })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const produck = new Produck({ key: 'the-key', base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 400, waitMs: 5 })
+  return { hits, produck, close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve) }) }
+}
+const good = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { structuredContent: { result: [], error: null } } })
+
+test('the router is asked once more when it is busy or broken, and only once', async () => {
+  for (const status of [429, 500, 503]) {
+    const flaky = await raw((response, turn) => (turn === 1 ? response.writeHead(status).end('<html>down</html>') : response.writeHead(200, { 'content-type': 'application/json' }).end(good)))
+    assert.deepEqual(await flaky.produck.discover('x'), [])
+    assert.equal(flaky.hits.length, 2)
+    await flaky.close()
+  }
+  const dead = await raw((response) => response.writeHead(500).end('no'))
+  await assert.rejects(dead.produck.discover('x'), /Produck answered with error 500/)
+  assert.equal(dead.hits.length, 2)
+  await dead.close()
+})
+
+test('a wrong key is explained, never retried, and the key travels only in its header', async () => {
+  const locked = await raw((response) => response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"invalid_api_key"}'))
+  await assert.rejects(locked.produck.discover('x'), /did not accept the API key: check PRODUCK_API_KEY/)
+  assert.equal(locked.hits.length, 1)
+  assert.equal(locked.hits[0].authorization, 'Bearer the-key')
+  await locked.close()
+  const land = await world(SETUP())
+  try {
+    const events = []
+    await new Agent({ produck: new Produck({ key: 'has space', base: land.base }) }).ask({ place: 'Tokyo' }, (event) => events.push(event))
+    assert.match(events.find((event) => event.type === 'nobody').why, /check PRODUCK_API_KEY/)
+  } finally {
+    await land.close()
+  }
+})
+
+test('an event-stream reply is read, an inner error text never reaches the visitor, and a huge reply is dropped', async () => {
+  const stream = await raw((response) => response.writeHead(200, { 'content-type': 'text/event-stream' }).end(`event: message\ndata: ${good}\n\n`))
+  assert.deepEqual(await stream.produck.discover('x'), [])
+  await stream.close()
+  const leaky = await raw((response) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Internal: key SECRET rejected at /srv/app/router.js:88' } })))
+  await assert.rejects(leaky.produck.discover('x'), (error) => error.message === 'Produck refused the request')
+  await leaky.close()
+  const flood = await raw((response) => { response.writeHead(200, { 'content-type': 'application/json' }); const piece = 'x'.repeat(65536); const pour = () => { while (response.write(piece)); response.once('drain', pour) }; pour() })
+  await assert.rejects(flood.produck.discover('x'), /too large|in time/)
+  await flood.close()
+  const slow = await raw(() => {})
+  await assert.rejects(slow.produck.tool('search', 'x'), /did not answer in time/)
+  assert.equal(slow.hits.length, 1)
+  await slow.close()
+})
+
+test('a service that says it is busy is asked once more, a broken one is not', async () => {
+  let turn = 0
+  const busy = { search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: () => ((turn += 1) === 1 ? { status: 429, body: {} } : { body: { current: { temperature_2m: 9 } } }) } }
+  assert.equal((await run(busy, { place: 'Tokyo', jobs: ['weather'] })).of('answer', 'weather').length, 1)
+  let hits = 0
+  busy.routes[SKY] = () => { hits += 1; return { status: 500, body: {} } }
+  assert.equal((await run(busy, { place: 'Tokyo', jobs: ['weather'] })).of('fail', 'weather')[0].why, 'error 500')
+  assert.equal(hits, 1)
+})
+
+const server = (env, work) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['server.js'], { env: { ...process.env, PRODUCK_API_KEY: 'dummy', HOST: '127.0.0.1', ...env } })
+    let out = ''
+    child.stderr.on('data', (chunk) => (out += chunk))
+    child.stdout.on('data', async (chunk) => {
+      out += chunk
+      if (!/in orbit/.test(out) || !work) return
+      const todo = work
+      work = null
+      try { await todo() } catch (error) { reject(error) }
+      child.kill()
+    })
+    child.on('close', (code) => resolve({ code, out }))
+  })
+
+test('the page server gives only its own files, by GET, and says why it cannot start', async () => {
+  const port = 20000 + Math.floor(Math.random() * 20000)
+  const at = `http://127.0.0.1:${port}`
+  await server({ PORT: String(port) }, async () => {
+    const home = await fetch(at)
+    assert.equal(home.status, 200)
+    assert.match(home.headers.get('content-type'), /text\/html/)
+    assert.equal(home.headers.get('x-content-type-options'), 'nosniff')
+    for (const path of ['/..%2f..%2fpackage.json', '/%2e%2e/server.js', '/../.env', '/nothing.js', '/data']) assert.ok([403, 404].includes((await fetch(at + path)).status), path)
+    assert.equal((await fetch(at, { method: 'POST' })).status, 405)
+    assert.equal((await fetch(`${at}/api/askX`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 405)
+    assert.equal((await fetch(`${at}/api/ask?x=1`)).status, 405)
+    const busy = await server({ PORT: String(port) })
+    assert.equal(busy.code, 1)
+    assert.match(busy.out, new RegExp(`Port ${port} is in use`))
+    assert.doesNotMatch(busy.out, /at Server|node:net/)
+  })
+  const bad = await server({ PORT: 'abc' })
+  assert.equal(bad.code, 1)
+  assert.match(bad.out, /PORT must be a number/)
+})
+
+test('the MCP tool refuses fields it does not know and values that are not valid, and says which', async () => {
+  const call = (id, args) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'ask_place', arguments: args } })
+  const { replies } = await mcp([call(1, { place: 'Tokyo', amount: '500' }), call(2, { place: 'Tokyo', currency: 'usd' }), call(3, { place: 'Tokyo', jobs: ['wether'] }), call(4, { place: 'Tokyo', jobs: 'money' }), call(5, { place: 'Tokyo', question: 'x' }), call(6, {}), call(7, null)], { PRODUCK_MCP_URL: 'http://127.0.0.1:9' })
+  const text = (id) => { const made = replies.find((reply) => reply.id === id).result; assert.equal(made.isError, true); return made.content[0].text }
+  assert.match(text(1), /budget must be a number/)
+  assert.match(text(2), /currency must be one of/)
+  assert.match(text(3), /Choose at least one of/)
+  assert.match(text(4), /jobs must be a list/)
+  assert.match(text(5), /Unknown field: question/)
+  assert.match(text(6), /Name a place/)
+  assert.match(text(7), /Name a place/)
 })

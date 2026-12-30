@@ -13,10 +13,10 @@ Before a trip you check the weather on one site, your budget in local money on a
 Name the place, tick what you need to know, and send the ducks.
 
 - Seven duck satellites orbit Planet Duck, **one duck per job**: Location, Weather, Money, About, Companies, Research, Open source.
-- For each job you ticked, the duck asks **Produck** which services can do it, ranked best first.
+- For each job you ticked, the duck asks **Produck** which services can do it, and flies them in the order Produck lists them.
 - It flies the best service, checks that the reply really holds a usable answer, and beams it down to the place on the map.
 - Every card names the service that answered and how long it took. The Location card shows which place was found, so you always know what the other answers are about. The flight log shows each step.
-- Press **Ground … and ask again** on any card to take that service away. The agent moves on through the services Produck ranked, up to four flights per job. If none can answer, it says so plainly and shows nothing invented.
+- Press **Try without …** on an answer to take that service away and ask again. The agent moves on through the services Produck listed, up to four per job. If none can answer, it says so plainly and shows nothing invented.
 
 The weather card also tells you what to pack. The money card converts your budget into the local currency, from the currency you choose.
 
@@ -26,7 +26,7 @@ Ducksellite talks to the hosted Produck MCP router (`https://agentic.tryproduck.
 
 | Tool | Used for |
 |---|---|
-| `search` | For each job, ask who can do it, ranked best first, with their routes |
+| `search` | For each job, ask who can do it, in Produck's order, with their routes |
 | `execute` | Fly the chosen route with `produck.call` |
 
 One question about a city runs several real services in one go. Ducksellite knows how to fly eight routes today (Open-Meteo Geocoding, Open-Meteo Forecast, Frankfurter, Twelve Data, Wikipedia, GLEIF, OpenAlex, GitHub); which of them flies for a job comes from the ranked list `search` returns, and a service it cannot fly yet is skipped and named in the flight log. The list for a job is remembered for ten minutes, so the next question skips the search step.
@@ -35,15 +35,17 @@ One question about a city runs several real services in one go. Ducksellite know
 
 A reply is shown only when it passes the check for its job. For example:
 
-- a temperature outside the range found on Earth is refused, and so is a daily low above the daily high or a chance of rain outside 0 to 100
+- a temperature outside the range found on Earth is refused; a daily range or chance of rain that cannot be true is left out of the answer
 - coordinates outside the globe are refused
 - an exchange rate for the wrong currency pair, or one too small or too large to be real, is refused
-- a count that does not fit the examples that came with it is refused
-- a page that only lists several meanings of a name is not taken as the description of a place
+- a count above zero that comes with no example, or a count of zero that comes with examples, is refused
+- a page that only lists several meanings of a name, or one about another title, is not taken as the description of a place
+- each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
-- a service that is out of credits, not allowed, too busy, silent or broken is marked failed, with the reason in the flight log
+- a service that is out of credits, not allowed, silent or broken is marked failed, with the reason in the flight log; one that says it is busy is asked once more
+- when the router itself is busy or unreachable it is asked once more; a key it does not accept is reported as such, with the name of the setting to check
 
-The tests attack these paths, the web endpoint and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+The tests attack these paths, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -66,7 +68,7 @@ There is nothing to install: the project has no dependencies besides the 3D libr
 
 ## Use it from your own agent
 
-Ducksellite is also an MCP server, so any MCP client can ask it directly:
+Ducksellite is also an MCP server over stdio, so an MCP client can ask it directly:
 
 ```json
 { "mcpServers": { "ducksellite": {

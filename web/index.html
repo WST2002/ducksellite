@@ -25,18 +25,18 @@
     <fieldset id="jobs"><legend>What do you need to know before you go?</legend></fieldset>
     <div id="purse" class="row">
       <label for="amount">Your budget</label>
-      <input id="amount" type="number" inputmode="decimal" min="1" max="999999999" step="any" value="50000">
+      <input id="amount" type="number" inputmode="decimal" min="0.01" max="999999999" step="any" value="50000" required>
       <select id="currency" aria-label="Your currency"></select>
     </div>
     <div id="ideas" class="chips"><span>Try</span></div>
   </form>
-  <section id="answers" aria-live="polite"></section>
+  <section id="answers" aria-live="polite" tabindex="-1" aria-label="Answers"></section>
   <details id="flight" open>
     <summary>Flight log <span id="tally"></span></summary>
-    <ol id="log" aria-live="polite"></ol>
+    <ol id="log"></ol>
   </details>
 </main>
-<footer>Every duck has one job. Each time you ask, it asks <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a> which service can do that job, then flies the best one.</footer>
+<footer>Every duck has one job. It asks <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a> which services can do that job, then flies the first one that gives a usable answer.</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

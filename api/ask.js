@@ -1,4 +1,5 @@
 import { Agent } from '../lib/agent.js'
+import { placeOf } from '../lib/jobs.js'
 import { Produck } from '../lib/produck.js'
 
 const PER_MINUTE = 8
@@ -37,11 +38,25 @@ async function bodyOf(request) {
   return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded }
 }
 
-const reaches = ({ place }) => typeof place === 'string' && place.trim() && place.trim().length <= 60
+// The same reading of the place as the agent's, so what is not counted here is never flown there.
+const reaches = ({ place }) => placeOf(place) && [...placeOf(place)].length <= 60
+
+// Only this page may ask. JSON as the content type makes a browser check first before another site can send.
+function foreign(request) {
+  const origin = request.headers.origin
+  if (!origin) return false
+  try {
+    return new URL(origin).host !== request.headers.host
+  } catch {
+    return true
+  }
+}
 
 export default async function ask(request, response) {
   const refuse = (status, why, more = {}) => response.writeHead(status, { 'content-type': 'application/json', ...more }).end(JSON.stringify({ error: why }))
   if (request.method !== 'POST') return refuse(405, 'Use POST', { allow: 'POST' })
+  if (foreign(request)) return refuse(403, 'Ask from the Ducksellite page itself')
+  if (!String(request.headers['content-type']).toLowerCase().startsWith('application/json')) return refuse(415, 'Send the question as application/json')
   let input
   try {
     input = await bodyOf(request)

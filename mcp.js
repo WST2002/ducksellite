@@ -2,10 +2,9 @@
 // Lets any MCP client ask Ducksellite about a place over stdio.
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
-import { HOMES } from './lib/jobs.js'
+import { HOMES, JOBS } from './lib/jobs.js'
 import { Produck } from './lib/produck.js'
 
-const JOBS = ['weather', 'money', 'about', 'companies', 'research', 'code']
 const TOOL = {
   name: 'ask_place',
   description: 'What to know about a place before going there: weather, a budget in local money, a short description, registered companies, research, open source. Each part is answered by a service found through Produck, and the reply names that service, every service that failed or was skipped, and every part left unanswered.',
@@ -13,8 +12,8 @@ const TOOL = {
     type: 'object',
     properties: {
       place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
-      jobs: { type: 'array', items: { enum: JOBS }, description: 'What to find out. Left out: weather, money and about' },
-      amount: { type: 'number', exclusiveMinimum: 0, description: 'Budget to convert into the local currency. Left out: 1000' },
+      jobs: { type: 'array', items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. Left out: weather, money and about' },
+      amount: { type: 'number', minimum: 0.01, description: 'Budget to convert into the local currency. Left out: 1000' },
       currency: { enum: HOMES, description: 'Currency of the budget. Left out: INR' }
     },
     required: ['place'],
@@ -26,7 +25,9 @@ let agent
 async function askPlace(wanted) {
   agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   const events = []
-  const { place, jobs, amount, currency } = wanted && typeof wanted === 'object' ? wanted : {}
+  const { place, jobs, amount, currency, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
+  if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use place, jobs, amount, currency`, failed: true }
+  if (jobs !== undefined && !Array.isArray(jobs)) return { text: 'jobs must be a list', failed: true }
   await agent.ask({ place, jobs, amount, currency }, (event) => events.push(event))
   const stopped = events.find((event) => event.type === 'stopped')
   if (stopped) return { text: stopped.why, failed: true }
@@ -67,6 +68,8 @@ async function answer(message) {
   }
 }
 
+// The reader may leave at any moment; that is not a crash.
+process.stdout.on('error', () => process.exit(0))
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
 createInterface({ input: process.stdin }).on('line', async (line) => {
   if (!line.trim()) return
