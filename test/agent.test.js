@@ -104,7 +104,7 @@ test('coordinates outside the Earth are refused', async () => {
 
 test('when Produck search is down the agent says so and stops', async () => {
   const { of } = await ask({ search: () => 'DOWN' }, { place: 'Tokyo', jobs: ['weather'] })
-  assert.match(of('nobody', 'place')[0].why, /search failed/)
+  assert.match(of('nobody', 'place')[0].why, /could not list the services/)
   assert.equal(of('done').length, 1)
 })
 
@@ -185,7 +185,7 @@ test('a crash inside Produck execute is a failure with its reason, never an answ
   const setup = goodDay()
   setup.routes[SKY] = { crash: 'sandbox exploded' }
   const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
-  assert.equal(of('fail', 'weather')[0].why, 'sandbox exploded')
+  assert.equal(of('fail', 'weather')[0].why, 'Produck could not run the call')
   assert.equal(of('answer', 'weather').length, 0)
 })
 
@@ -200,7 +200,7 @@ test('a grounded service is never called, and the next one answers or nobody doe
     await land.close()
   }
   assert.equal(land.seen.filter((hit) => hit.route_id === SKY).length, 0)
-  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'taken away by you')
+  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'left out by you')
   assert.equal(events.filter((event) => event.type === 'nobody' && event.job === 'weather').length, 1)
   assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'money').length, 1)
 })

@@ -39,7 +39,7 @@ summary { cursor: pointer; font-weight: 600; }
 footer { position: fixed; left: 20px; bottom: 14px; right: 20px; color: var(--dim); font-size: 13px; }
 footer a { color: var(--duck); }
 @keyframes land { from { opacity: 0; transform: translateY(-6px); } }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   main { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 54vh; }
   header p { font-size: 12px; }
   footer { display: none; } h1 { font-size: 21px; }
@@ -68,11 +68,14 @@ select { padding: 10px; border-radius: 3px; border: 1px solid var(--line); backg
 select:focus-visible { outline: 2px solid var(--duck); outline-offset: 2px; }
 .chips span { align-self: center; font-size: 12px; color: var(--dim); }
 main :disabled { opacity: .5; cursor: wait; }
-#answers:focus { outline: none; }
+#answers:focus { outline: none; } #answers:focus-visible { outline: 2px solid var(--duck); outline-offset: 2px; }
+.took { white-space: nowrap; }
+.waiting { margin: 0 0 8px; color: var(--dim); font-size: 13px; }
+.again { display: none; margin-top: 4px; width: 100%; }
 @media (max-width: 400px) { .row { flex-wrap: wrap; } .row > input { flex: 1 1 100%; } #go { flex: 1; } #purse label { flex: 1 1 100%; } }
 #pitch { margin: 2px 0 0; color: var(--ink); font-size: 14px; }
 .tag { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
 #answers article p, #answers article small, .ground { overflow-wrap: anywhere; }
 .ground { white-space: normal; text-align: left; max-width: 100%; }
-@media (max-width: 760px) { #count { display: none; } .tag { max-width: 120px; } }
+@media (max-width: 900px) { #count { display: none; } .tag { max-width: 120px; } .again { display: block; } }
 #pitch, #count { margin-left: 0; padding-left: 0; }

@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { Agent, problemWith } from '../lib/agent.js'
+import { loadEnv } from '../lib/env.js'
+import { BUSY, Limiter, SPENT } from '../lib/limit.js'
+import { PILOTS } from '../lib/pilots.js'
+import { Produck } from '../lib/produck.js'
+import { world } from '../support/world.js'
+
+const GEO = 'open-meteo-geocoding:get:/v1/search'
+const SKY = 'open-meteo:get:/v1/forecast'
+const service = (id, route, name = id) => ({ id, name, routes: route ? [{ id: route }] : [] })
+const spot = { results: [{ name: 'Somewhere', country: 'Land', country_code: 'JP', latitude: 10, longitude: 10 }] }
+const MINUTE = 60000
+const DAY = Date.UTC(2026, 11, 31, 10)
+
+async function run(setup, input, agent = {}, produck = {}) {
+  const land = await world(setup)
+  const events = []
+  try {
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 300, ...produck }), ...agent }).ask(input, (event) => events.push(event))
+  } finally {
+    await land.close()
+  }
+  return { events, of: (type, job) => events.filter((event) => event.type === type && (!job || event.job === job)) }
+}
+
+// A router made by hand, so a test can drop the line or send back any error text.
+async function router(execute) {
+  const seen = { execute: 0 }
+  const server = http.createServer(async (request, response) => {
+    let raw = ''
+    for await (const chunk of request) raw += chunk
+    const { id, params } = JSON.parse(raw)
+    const send = (content) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result: { structuredContent: content } }))
+    if (params.name === 'search') return send({ result: [service('geo', GEO, 'Geo')], error: null })
+    seen.execute += 1
+    execute(send, response)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const ask = async () => {
+    const events = []
+    await new Agent({ produck: new Produck({ key: 'k', base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5 }) }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
+    return events
+  }
+  return { seen, ask, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+test('one caller, everyone in a minute and everyone in a day each have their own cap', () => {
+  const limiter = new Limiter({ perCaller: 2, perMinute: 3, perDay: 5 })
+  assert.equal(limiter.refusal('a', DAY), null)
+  assert.equal(limiter.refusal('a', DAY + 1), null)
+  assert.equal(limiter.refusal('a', DAY + 2), BUSY)
+  assert.equal(limiter.refusal('b', DAY + 3), null)
+  assert.equal(limiter.refusal('c', DAY + 4), BUSY)
+  assert.equal(limiter.refusal('a', DAY + MINUTE - 1), BUSY)
+  assert.equal(limiter.refusal('a', DAY + MINUTE + 5), null)
+  assert.equal(limiter.refusal('c', DAY + MINUTE + 6), null)
+  assert.equal(limiter.refusal('d', DAY + 3 * MINUTE), SPENT)
+  assert.equal(limiter.refusal('d', DAY + 13 * 3600000 + 59 * MINUTE), SPENT)
+  assert.equal(limiter.refusal('d', DAY + 14 * 3600000 + 1), null)
+})
+
+test('a refused question is not counted against the day', () => {
+  const limiter = new Limiter({ perCaller: 1, perMinute: 9, perDay: 2 })
+  assert.equal(limiter.refusal('a', DAY), null)
+  for (let i = 0; i < 5; i += 1) assert.equal(limiter.refusal('a', DAY + 1 + i), BUSY)
+  assert.equal(limiter.refusal('b', DAY + 9), null)
+  assert.equal(limiter.refusal('c', DAY + 10), SPENT)
+})
+
+test('a mistyped cap falls back to the default instead of opening or closing the door', () => {
+  for (const bad of ['abc', '3k', '', ' ', '0', '-1', '1.5', 'NaN', undefined, null]) {
+    const limiter = new Limiter({ perMinute: bad, perDay: bad })
+    assert.equal(limiter.perMinute, 60, String(bad))
+    assert.equal(limiter.perDay, 3000, String(bad))
+  }
+  assert.equal(new Limiter({ perMinute: '7', perDay: ' 9 ' }).perMinute, 7)
+  assert.equal(new Limiter({ perDay: ' 9 ' }).perDay, 9)
+})
+
+test('a .env file saved by a Windows tool is read like a plain one', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'duck-env-'))
+  const text = 'PRODUCK_API_KEY=abc123\r\nPORT="4999"\r\n'
+  const cases = { plain: Buffer.from(text), marked: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text)]), wide: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]) }
+  for (const [name, bytes] of Object.entries(cases)) {
+    writeFileSync(join(folder, name), bytes)
+    const into = {}
+    loadEnv(join(folder, name), into)
+    assert.deepEqual(into, { PRODUCK_API_KEY: 'abc123', PORT: '4999' }, name)
+  }
+  const kept = { PRODUCK_API_KEY: 'mine', PORT: '' }
+  loadEnv(join(folder, 'plain'), kept)
+  assert.deepEqual(kept, { PRODUCK_API_KEY: 'mine', PORT: '4999' })
+  const none = {}
+  loadEnv(join(folder, 'missing'), none)
+  assert.deepEqual(none, {})
+})
+
+test('a service that hangs cannot hold a question past its deadline', async () => {
+  const started = Date.now()
+  const { of } = await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('slow', SKY)]), routes: { [GEO]: { body: spot }, [SKY]: { hang: true } } }, { place: 'Tokyo', jobs: ['weather'] }, { patienceMs: 400 }, { timeoutMs: 5000 })
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`)
+  assert.equal(of('nobody', 'weather')[0].why, 'Ran out of time')
+  assert.equal(of('done').length, 1)
+  assert.equal(of('answer', 'place').length, 1)
+})
+
+test('cards name a service by its name, not its id', async () => {
+  const { of } = await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo-1', GEO, 'Geo Finder')] : [service('sky-1', SKY, 'Sky Watch')]), routes: { [GEO]: { body: spot }, [SKY]: { status: 500 } } }, { place: 'Tokyo', jobs: ['weather'] })
+  assert.equal(of('answer', 'place')[0].name, 'Geo Finder')
+  assert.deepEqual(of('nobody', 'weather')[0].tried, ['Sky Watch: error 500'])
+})
+
+test('the smallest and largest budget the message allows are accepted', () => {
+  const ask = (amount) => problemWith({ place: 'Tokyo', jobs: ['money'], amount, currency: 'INR' })
+  assert.equal(ask(0.01), null)
+  assert.equal(ask(999_999_999_999), null)
+  assert.match(ask(0.009), /budget/)
+  assert.match(ask(1_000_000_000_000), /budget/)
+  assert.equal(problemWith({ place: 'a'.repeat(60), jobs: ['weather'] }), null)
+  assert.match(problemWith({ place: 'a'.repeat(61), jobs: ['weather'] }), /60 characters/)
+})
+
+test('services left out by the visitor do not push real failures off the card', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e']
+  const { of } = await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : names.map((name) => service(name, SKY))), routes: { [GEO]: { body: spot }, [SKY]: { status: 503 } } }, { place: 'Tokyo', jobs: ['weather'], grounded: ['a'] })
+  assert.deepEqual(of('nobody', 'weather')[0].tried, ['b: error 503', 'c: error 503', 'd: error 503', 'e: error 503'])
+  assert.equal(of('fail', 'weather').filter((event) => event.why === 'left out by you').length, 1)
+})
+
+test('a place that is not found and a lookup that broke are told apart', async () => {
+  const setup = (route) => ({ search: () => [service('geo', GEO)], routes: { [GEO]: route } })
+  assert.equal((await run(setup({ body: { results: [] } }), { place: 'Qqqq', jobs: ['weather'] })).of('nobody', 'place')[0].why, 'No service could find that place')
+  assert.equal((await run(setup({ status: 500 }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'place')[0].why, 'The place could not be looked up right now')
+  assert.equal((await run(setup({ status: 402 }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'place')[0].tried[0], 'geo: out of credits')
+})
+
+test('a call to a service is not sent again when the line drops, because the first may have gone through', async () => {
+  const land = await router((send, response) => response.destroy())
+  try {
+    const events = await land.ask()
+    assert.equal(land.seen.execute, 1)
+    assert.deepEqual(events.find((event) => event.type === 'nobody').tried, ['Geo: Produck could not be reached'])
+    assert.equal(events.at(-1).requests, 2)
+  } finally {
+    await land.close()
+  }
+})
+
+test('error text from outside never reaches the page as it came', async () => {
+  const secret = 'TypeError: fetch failed at https://api.example.com/v1?key=SECRET123'
+  for (const [content, shown] of [
+    [{ result: null, error: secret }, 'Produck could not run the call'],
+    [{ result: { error: secret }, error: null }, 'the service call failed'],
+    [{ result: { error: { message: secret } }, error: null }, 'the service call failed'],
+    [{ result: { error: 'connect_required' }, error: null }, 'connect required'],
+    [{ result: { error: 'out_of_credits' }, error: null }, 'out of credits'],
+    [{ result: { status: 200 }, error: null }, 'answer had nothing usable'],
+    [{ result: { body: {} }, error: null }, 'no status came back']
+  ]) {
+    const land = await router((send) => send(content))
+    try {
+      const events = await land.ask()
+      assert.ok(!JSON.stringify(events).includes('SECRET123'))
+      assert.deepEqual(events.find((event) => event.type === 'nobody').tried, [`Geo: ${shown}`])
+    } finally {
+      await land.close()
+    }
+  }
+})
+
+test('a long place name is cut at a word with a mark, never through a letter', () => {
+  const read = (name) => PILOTS[GEO].read({ results: [{ name, country: 'Land', country_code: 'JP', latitude: 1, longitude: 1 }] }, { place: name })
+  for (const name of [`${'a'.repeat(58)}😀😀 city`, `${'word '.repeat(30)}end`, 'x'.repeat(200)]) {
+    const shown = read(name)?.text ?? ''
+    assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(shown), shown)
+    assert.ok([...shown].length <= 140, String([...shown].length))
+  }
+  assert.ok(read(`${'word '.repeat(30)}end`).text.includes('…'))
+})
+
+test('weather from another week is refused, and an impossible tomorrow is left out', () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const sky = (time, max, min) => PILOTS[SKY].read({ current: { temperature_2m: 5, time }, daily: { temperature_2m_max: [9, ...max], temperature_2m_min: [2, ...min], precipitation_probability_max: [10] } })
+  assert.equal(sky('2019-06-01T03:00', [8], [1]), null)
+  assert.match(sky(`${today}T03:00`, [8], [1]).note, /Tomorrow 1° to 8°/)
+  assert.match(sky(`${today}T03:00`, [8], [1]).note, /Measured at 03:00/)
+  for (const [max, min] of [[[1], [8]], [[900], [1]], [[8], [null]], [[], []]]) assert.doesNotMatch(sky(`${today}T03:00`, max, min).note ?? '', /Tomorrow/)
+  assert.match(sky(undefined, [8], [8]).note, /Tomorrow 8° to 8°/)
+})

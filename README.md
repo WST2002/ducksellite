@@ -14,7 +14,7 @@ Name the place, tick what you need to know, and send the ducks.
 
 - Seven duck satellites orbit Planet Duck, **one duck per job**: Location, Weather, Money, About, Companies, Research, Open source.
 - For each job you ticked, the duck asks **Produck** which services can do it, and flies them in the order Produck lists them.
-- It flies the best service, checks that the reply really holds a usable answer, and beams it down to the place on the map.
+- It flies the first of them, checks that the reply really holds a usable answer, and beams it down to the place on the map.
 - Every card names the service that answered and how long it took. The Location card shows which place was found, so you always know what the other answers are about. The flight log shows each step.
 - Press **Try without …** on an answer to take that service away and ask again. The agent moves on through the services Produck listed, up to four per job. If none can answer, it says so plainly and shows nothing invented.
 
@@ -45,8 +45,8 @@ A reply is shown only when it passes the check for its job. For example:
 - a service that is out of credits, not allowed, silent or broken is marked failed, and the card that could not be answered says who was tried and why
 - a service or router that says it is too busy is asked once more; a search is also repeated when the router is unreachable, but a call to a service is never sent twice when the first one may have gone through
 - a key the router does not accept is reported as such, with the name of the setting to check
-- one question has 45 seconds in all; what is not back by then is shown as run out of time
-- the count under the flight log is every request that was really sent
+- one question has 45 seconds in all; a part that is not answered by then is shown as "Ran out of time"
+- the count beside the flight log is every request that was really sent
 
 The tests attack these paths, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
@@ -63,7 +63,7 @@ git clone https://github.com/WST2002/ducksellite.git
 cd ducksellite
 ```
 
-Create a file named `.env` in that folder with one line:
+Create a file named `.env` in that folder with one line (the settings below can go in the same file or in the environment):
 
 ```
 PRODUCK_API_KEY=your_key
@@ -81,7 +81,7 @@ Open http://localhost:4320
 |---|---|---|
 | `PORT` | Port of the page | `4320` |
 | `HOST` | Address the server listens on | `127.0.0.1` |
-| `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12) | `60` |
+| `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12). A value that is not a whole number above zero is ignored | `60` |
 | `ASKS_PER_DAY` | Questions all visitors together may ask in a day | `3000` |
 | `TRUST_PROXY` | Set to `1` behind a proxy, so visitors are told apart by the address the proxy adds | not set |
 

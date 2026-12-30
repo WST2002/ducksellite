@@ -183,7 +183,7 @@ function frame(time) {
     sat.duck.rotation.y = -angle - Math.PI / 2
     sat.duck.getWorldPosition(here).project(camera)
     const half = sat.tag.offsetWidth / 2 + 6
-    sat.tag.style.left = `${Math.max(half, Math.min(width - half, ((here.x + 1) / 2) * width))}px`
+    sat.tag.style.left = `${Math.max(half, Math.min((innerWidth > 900 ? document.querySelector('main').offsetLeft : width) - half, ((here.x + 1) / 2) * width))}px`
     sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
     sat.tag.style.opacity = here.z < 1 ? 1 : 0
   }
@@ -223,13 +223,13 @@ function card(label, text, via, none, fixed, tried = []) {
   article.dataset.order = String(ORDER.indexOf(label))
   if (via) {
     const small = make('small', 'Answered by ')
-    small.append(make('b', via.name), ` · ${(via.ms / 1000).toFixed(1)} s`)
+    small.append(make('b', via.name), make('span', ` · ${(via.ms / 1000).toFixed(1)} s`, 'took'))
     if (via.note) article.append(make('p', via.note, 'note'))
     article.append(small)
     if (!fixed) {
       const ground = make('button', `Try without ${via.name}`, 'ground')
       ground.type = 'button'
-      ground.title = 'Ask again with this service taken away, to see who answers instead'
+      ground.title = 'Ask again with this service left out, to see who answers instead'
       ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
       ground.disabled = busy
       article.append(ground)
@@ -251,9 +251,9 @@ const SHOW = {
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
   answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place'); say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
+  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
-  done: (e) => { finished = true; $('tally').textContent = `${e.requests} calls to Produck` }
+  done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
 }
 
 const settle = () => { for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle') }
@@ -285,6 +285,11 @@ async function ask(wanted, keepGrounded = false) {
     row.append(free)
     $('answers').append(row)
   }
+  // The answers are below the form on a small screen, so the view goes there as soon as the ducks leave.
+  const small = matchMedia('(max-width: 900px)').matches
+  const waiting = make('p', 'The ducks are out. Answers land here as they come back.', 'waiting')
+  $('answers').append(waiting)
+  if (small) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   try {
     const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...wanted, grounded: [...grounded.keys()] }) })
     if (!response.ok) {
@@ -310,10 +315,15 @@ async function ask(wanted, keepGrounded = false) {
     purse()
     if ($('tally').textContent === 'working…') $('tally').textContent = ''
     // Keyboard and screen-reader users continue from where they were, or from the answers if that control is gone.
-    if (focused?.isConnected && focused !== document.body) focused.focus({ preventScroll: true })
+    waiting.remove()
+    if (!small && focused?.isConnected && focused !== document.body) focused.focus({ preventScroll: true })
     else $('answers').focus({ preventScroll: true })
-    // On a small screen the form fills the panel, so the answers are brought into view.
-    if (innerWidth < 760 || $('answers').getBoundingClientRect().top > innerHeight - 80) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    // On a small screen the form is scrolled away by now, so one button leads back to it.
+    const again = make('button', 'Ask about another place', 'again')
+    again.type = 'button'
+    again.addEventListener('click', () => { $('ask').scrollIntoView({ block: 'start' }); $('place').focus(); $('place').select() })
+    $('answers').append(again)
+    if (small || $('answers').getBoundingClientRect().top > innerHeight - 80) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   }
 }
 
@@ -339,7 +349,12 @@ $('ask').addEventListener('submit', (event) => {
 for (const idea of IDEAS) {
   const chip = make('button', idea)
   chip.type = 'button'
-  chip.addEventListener('click', () => { $('place').value = idea; $('ask').requestSubmit() })
+  chip.addEventListener('click', () => {
+    // A budget the form will refuse is pointed out first, so the place and the cards never disagree.
+    if (!$('amount').disabled && !$('amount').checkValidity()) return $('amount').reportValidity()
+    $('place').value = idea
+    $('ask').requestSubmit()
+  })
   $('ideas').append(chip)
 }
 

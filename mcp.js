@@ -2,16 +2,13 @@
 // Lets any MCP client ask Ducksellite about a place over stdio.
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
+import { loadEnv } from './lib/env.js'
 import { HOMES, JOBS } from './lib/jobs.js'
 import { fileURLToPath } from 'node:url'
 import { Produck } from './lib/produck.js'
 
-// Reads the key from the .env file next to this file, unless the key is already set.
-try {
-  if (!process.env.PRODUCK_API_KEY) process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url)))
-} catch {
-  // No .env file: the missing key is reported where it is needed.
-}
+// Settings come from the .env file next to this file, unless they are already set.
+loadEnv(fileURLToPath(new URL('.env', import.meta.url)))
 
 const TOOL = {
   name: 'ask_place',

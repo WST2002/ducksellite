@@ -168,7 +168,7 @@ test('numbers are shown the way a person reads them', () => {
   assert.equal(sky({ temperature_2m: -0.01 }).text, '0°C now')
   assert.equal(sky({ temperature_2m: 5 }, { temperature_2m_max: [1e-7], temperature_2m_min: [-1e-7], precipitation_probability_max: [33.33333] }).text, '5°C now, 0° to 0° today, 33% chance of rain')
   assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T25:99` }).note, null)
-  assert.equal(sky({ temperature_2m: 5, time: '2019-06-01T03:00' }).note, null)
+  assert.equal(sky({ temperature_2m: 5, time: '2019-06-01T03:00' }), null)
   assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'Measured at 03:00 local time · Tip: pack a warm jacket'.replace(' · Tip: pack a warm jacket', ''))
   assert.equal(sky({ temperature_2m: 60 }, { temperature_2m_max: [10], temperature_2m_min: [-5] }).text, '60°C now')
   const facts = { home: 'USD', amount: 5, spot: { countryCode: 'JP' } }
@@ -418,7 +418,7 @@ test('a search that failed is asked again at once, and a good list only after te
   try {
     const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }), now: () => clock })
     const ask = async () => { const events = []; await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event)); return events }
-    assert.equal((await ask()).find((event) => event.type === 'nobody').why, 'Produck search failed')
+    assert.equal((await ask()).find((event) => event.type === 'nobody').why, 'Produck could not list the services for this job')
     down = false
     assert.equal((await ask()).filter((event) => event.type === 'answer' && event.job === 'weather').length, 1)
     const searches = () => land.seen.filter((hit) => hit.tool === 'search').length
@@ -508,5 +508,5 @@ test('each job asks Produck for its own goal and flies its own route', async () 
   const asked = []
   const { of } = await run({ search: (goal) => { asked.push(goal); return [] } }, { place: 'Tokyo', jobs: ['weather'] })
   assert.deepEqual(asked, [FIND_PLACE.goal])
-  assert.equal(of('nobody', 'place')[0].why, 'No service could find that place')
+  assert.equal(of('nobody', 'place')[0].why, 'The place could not be looked up right now')
 })

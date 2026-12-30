@@ -1,27 +1,9 @@
 import { Agent, problemWith } from '../lib/agent.js'
+import { Limiter } from '../lib/limit.js'
 import { Produck } from '../lib/produck.js'
 
-const PER_MINUTE = 12
-const EVERYONE_PER_DAY = Number(process.env.ASKS_PER_DAY ?? 3000)
-const EVERYONE_PER_MINUTE = Number(process.env.ASKS_PER_MINUTE ?? 60)
-const hits = new Map()
-let everyone = []
-let today = { day: '', asked: 0 }
+let limiter
 let agent
-
-// Counts only questions that will reach Produck. The shared caps hold even when a caller keeps changing address.
-function allowed(who, now = Date.now()) {
-  const recent = (hits.get(who) ?? []).filter((at) => now - at < 60000)
-  everyone = everyone.filter((at) => now - at < 60000)
-  const day = new Date(now).toISOString().slice(0, 10)
-  if (today.day !== day) today = { day, asked: 0 }
-  if (recent.length >= PER_MINUTE || everyone.length >= EVERYONE_PER_MINUTE || today.asked >= EVERYONE_PER_DAY) return false
-  today.asked += 1
-  everyone.push(now)
-  hits.set(who, [...recent, now])
-  if (hits.size > 5000) hits.clear()
-  return true
-}
 
 // A forwarded address counts only behind a proxy that sets it; a direct caller could write anything there.
 function caller(request) {
@@ -42,7 +24,6 @@ async function bodyOf(request) {
   return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded }
 }
 
-// The same reading of the place as the agent's, so what is not counted here is never flown there.
 // Only this page may ask. JSON as the content type makes a browser check first before another site can send.
 function foreign(request) {
   const origin = request.headers.origin
@@ -65,7 +46,11 @@ export default async function ask(request, response) {
   } catch {
     return refuse(400, 'Send JSON like {"place":"Tokyo","jobs":["weather"]}')
   }
-  if (!problemWith(input) && !allowed(caller(request))) return refuse(429, 'Too many questions, try again in a minute')
+  // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
+  // after the settings file has been loaded.
+  limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
+  const full = problemWith(input) ? null : limiter.refusal(caller(request))
+  if (full) return refuse(429, full)
   try {
     agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   } catch {

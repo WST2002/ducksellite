@@ -69,7 +69,7 @@ test('taking a service away works over the web address too', async () => {
   const events = await lines(response)
   assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'weather').length, 0)
   const nobody = events.find((event) => event.type === 'nobody' && event.job === 'weather')
-  assert.deepEqual(nobody.tried, ['open-meteo: taken away by you'])
+  assert.deepEqual(nobody.tried, ['open-meteo: left out by you'])
 })
 
 test('a question that is refused before Produck does not use up the quota', async () => {
