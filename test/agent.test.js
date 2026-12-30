@@ -177,3 +177,12 @@ test('the key is sent only as a header and a missing key is refused', async () =
   assert.ok(!JSON.stringify(seen).includes('test-key'))
   assert.throws(() => new Produck({ key: '' }), /PRODUCK_API_KEY is missing/)
 })
+
+test('only what was asked is answered, and a long text ends on a whole sentence', async () => {
+  const setup = goodDay()
+  setup.routes[WIKI] = { body: { extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
+  const asked = await ask(setup, 'What is 50,000 worth in Tokyo, and will it rain?')
+  assert.deepEqual(asked.of('answer').map((event) => event.job).sort(), ['money', 'place', 'weather'])
+  const about = (await ask(setup, 'tell me about Tokyo')).of('answer', 'about')[0].text
+  assert.ok(about.length <= 260 && about.endsWith('.'), about)
+})

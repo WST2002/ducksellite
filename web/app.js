@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js'
 
 const IDEAS = ['What is 50,000 worth in Tokyo, and will it rain?', 'Tell me about Reykjavik and its weather', 'Companies and research in Zurich', 'Open source and weather in Nairobi']
-const SHADES = { idle: 0xffd23f, found: 0xffffff, try: 0xffe98a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
+const SHADES = { idle: 0xf4f4f1, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -20,40 +20,46 @@ const onGlobe = (lat, lon, radius = 1) => {
   return new THREE.Vector3(-radius * Math.sin(phi) * Math.cos(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.sin(theta))
 }
 
+// Land is drawn as a grid of small marks on a dark sea.
 function paintEarth(rings) {
-  const [width, height] = [2048, 1024]
+  const [width, height, step] = [2048, 1024, 9]
+  const mask = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
+  mask.fillStyle = '#fff'
+  for (const ring of rings) {
+    mask.beginPath()
+    ring.forEach(([lon, lat], index) => mask[index ? 'lineTo' : 'moveTo'](((lon + 180) / 360) * width, ((90 - lat) / 180) * height))
+    mask.closePath()
+    mask.fill()
+  }
+  const land = mask.getImageData(0, 0, width, height).data
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const pen = canvas.getContext('2d')
-  const sea = pen.createLinearGradient(0, 0, 0, height)
-  sea.addColorStop(0, '#0b2a5c'); sea.addColorStop(0.5, '#0f3d7a'); sea.addColorStop(1, '#0b2a5c')
-  pen.fillStyle = sea
+  pen.fillStyle = '#101216'
   pen.fillRect(0, 0, width, height)
-  pen.fillStyle = '#2fae7a'
-  pen.strokeStyle = '#8ff0c4'
-  pen.lineWidth = 1.2
-  for (const ring of rings) {
-    pen.beginPath()
-    ring.forEach(([lon, lat], index) => pen[index ? 'lineTo' : 'moveTo'](((lon + 180) / 360) * width, ((90 - lat) / 180) * height))
-    pen.closePath()
-    pen.fill()
-    pen.stroke()
+  for (let y = step; y < height - step; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const isLand = land[(y * width + x) * 4] > 128
+      pen.fillStyle = isLand ? '#c9ccd3' : '#1b1e25'
+      pen.fillRect(x, y, isLand ? 5 : 2, isLand ? 5 : 2)
+    }
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
   return texture
 }
 
 function duckSatellite() {
   const duck = new THREE.Group()
-  const skin = new THREE.MeshStandardMaterial({ color: SHADES.idle, roughness: 0.45, emissive: 0x000000 })
+  const skin = new THREE.MeshStandardMaterial({ color: SHADES.idle, roughness: 0.45, emissive: SHADES.idle, emissiveIntensity: 0.3 })
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), skin)
   body.scale.set(1.25, 0.95, 1)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), skin)
   head.position.set(0.85, 0.95, 0)
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xff8a3d }))
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff7a1a, emissiveIntensity: 0.4 }))
   beak.rotation.z = -Math.PI / 2
   beak.position.set(1.6, 0.9, 0)
-  const panel = new THREE.MeshStandardMaterial({ color: 0x4aa3ff, metalness: 0.4, roughness: 0.3 })
+  const panel = new THREE.MeshStandardMaterial({ color: 0x3a3f4b, metalness: 0.5, roughness: 0.35 })
   const wings = [-1, 1].map((side) => {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 1.5), panel)
     wing.position.set(-0.1, 0.1, side * 1.75)
@@ -64,11 +70,30 @@ function duckSatellite() {
   return duck
 }
 
+// The planet is a duck: the world map is its body, so every place keeps its true spot, and its head turns to watch you.
+const face = new THREE.Group()
+function planetDuck() {
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.55, emissive: 0xf4f4f1, emissiveIntensity: 0.22 })
+  const orange = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5, emissive: 0xff7a1a, emissiveIntensity: 0.3 })
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 40, 28), white)
+  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), orange)
+  beak.scale.set(1.1, 0.4, 1.5)
+  beak.position.set(0, -0.06, 0.46)
+  const eyes = [-1, 1].map((side) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), new THREE.MeshBasicMaterial({ color: 0x101216 }))
+    eye.position.set(side * 0.19, 0.14, 0.4)
+    return eye
+  })
+  face.add(head, beak, ...eyes)
+  face.position.set(0, 1.2, 0)
+  return face
+}
+
 const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.85 }))
-const glow = new THREE.Mesh(new THREE.SphereGeometry(1.07, 48, 32), new THREE.MeshBasicMaterial({ color: 0x5aa9ff, transparent: true, opacity: 0.13, side: THREE.BackSide }))
-const pin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }))
+const glow = new THREE.Mesh(new THREE.SphereGeometry(1.07, 48, 32), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.07, side: THREE.BackSide }))
+const pin = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff7a1a }))
 pin.visible = false
-scene.add(earth, glow, pin)
+scene.add(earth, glow, pin, planetDuck())
 
 const starSpots = Float32Array.from({ length: 2400 }, () => (Math.random() - 0.5) * 60)
 const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(starSpots, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.05 }))
@@ -77,7 +102,7 @@ scene.add(stars)
 const ducks = new Map()
 const beams = []
 let spot = null
-let view = { lon: 100, lat: 18, distance: 5.4 }
+let view = { lon: 100, lat: 14, distance: 6.6 }
 let aim = null
 let held = null
 
@@ -86,12 +111,12 @@ function launch(services) {
     const duck = duckSatellite()
     duck.scale.setScalar(0.04)
     const tilt = new THREE.Group()
-    tilt.rotation.set((index * 2.399963) % Math.PI, 0, ((index * 1.618) % 1) * Math.PI)
+    tilt.rotation.set(((index * 0.618034) % 1) * Math.PI, 0, ((index * 0.381966) % 1) * Math.PI)
     tilt.add(duck)
     scene.add(tilt)
     const tag = Object.assign(document.createElement('div'), { className: 'tag', textContent: service.name, hidden: true })
     $('tags').append(tag)
-    ducks.set(service.id, { ...service, duck, tag, radius: 1.5 + (index % 4) * 0.17, speed: 0.1 + ((index * 7) % 5) * 0.022, angle: index * 0.7, state: 'idle' })
+    ducks.set(service.id, { ...service, duck, tag, radius: 1.95 + (index % 4) * 0.2, speed: 0.1 + ((index * 7) % 5) * 0.022, angle: index * 2.399963, state: 'idle' })
   })
   $('count').textContent = `${services.length} services in orbit`
 }
@@ -101,8 +126,8 @@ function mark(id, state) {
   if (!sat) return
   sat.state = state
   sat.duck.userData.skin.color.setHex(SHADES[state])
-  sat.duck.userData.skin.emissive.setHex(state === 'answer' || state === 'fail' || state === 'try' ? SHADES[state] : 0x000000)
-  sat.duck.userData.skin.emissiveIntensity = 0.55
+  sat.duck.userData.skin.emissive.setHex(SHADES[state])
+  sat.duck.userData.skin.emissiveIntensity = state === 'answer' || state === 'fail' || state === 'try' ? 0.7 : 0.3
   sat.duck.scale.setScalar(state === 'idle' || state === 'skip' ? 0.04 : 0.062)
   sat.tag.hidden = state === 'idle' || state === 'skip' || state === 'found'
   sat.tag.className = `tag ${state}`
@@ -111,7 +136,7 @@ function mark(id, state) {
 function beam(id) {
   const sat = ducks.get(id)
   if (!sat || !spot) return
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: SHADES.answer, transparent: true, opacity: 0.9 }))
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xb8ffd9, transparent: true, opacity: 0.9 }))
   scene.add(line)
   beams.push({ line, sat })
 }
@@ -134,7 +159,10 @@ function frame(time) {
   if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * 0.05; view.lat += (aim.lat - view.lat) * 0.05 }
   else if (!held && !calm) view.lon += 0.03
   camera.position.copy(onGlobe(view.lat, view.lon, view.distance))
-  camera.lookAt(width > 760 ? -0.55 : 0, width > 760 ? 0 : -0.5, 0)
+  face.rotation.y = Math.atan2(camera.position.x, camera.position.z)
+  camera.lookAt(0, width > 760 ? 0.3 : -0.4, 0)
+  if (width > 760) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
+  else camera.clearViewOffset()
   for (const sat of ducks.values()) {
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
     sat.duck.position.set(Math.cos(angle) * sat.radius, 0, Math.sin(angle) * sat.radius)
@@ -161,11 +189,11 @@ sky.addEventListener('pointerdown', (event) => { held = { x: event.clientX, y: e
 sky.addEventListener('pointermove', (event) => {
   if (!held) return
   view.lon -= (event.clientX - held.x) * 0.3
-  view.lat = Math.max(-75, Math.min(75, view.lat + (event.clientY - held.y) * 0.3))
+  view.lat = Math.max(-60, Math.min(60, view.lat + (event.clientY - held.y) * 0.3))
   held = { x: event.clientX, y: event.clientY }
 })
 sky.addEventListener('pointerup', () => { held = null })
-sky.addEventListener('wheel', (event) => { view.distance = Math.max(3.2, Math.min(8, view.distance + event.deltaY * 0.003)) }, { passive: true })
+sky.addEventListener('wheel', (event) => { view.distance = Math.max(4.2, Math.min(9, view.distance + event.deltaY * 0.003)) }, { passive: true })
 
 const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' })
 const nameOf = (id) => ducks.get(id)?.name ?? id
@@ -189,7 +217,7 @@ const SHOW = {
   skip: (e) => { mark(e.service, 'skip'); say(`${nameOf(e.service)} skipped: ${e.why}`) },
   try: (e) => { mark(e.service, 'try'); say(`Flying ${nameOf(e.service)}…`) },
   fail: (e) => { mark(e.service, 'fail'); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
-  spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-60, Math.min(60, e.lat)), lon: e.lon + (innerWidth > 760 ? 22 : 0) } },
+  spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon } },
   answer: (e) => { mark(e.service, 'answer'); if (e.job !== 'place') { beam(e.service); card(e.label, e.text, e) } say(`${e.label} answered by ${e.name}`, 'answer') },
   nobody: (e) => { if (e.job !== 'place') card(labels[e.job] ?? e.job, e.why, null, true); else card('Location', 'I could not find that place. Check the spelling and try again.', null, true); say(e.why, 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
