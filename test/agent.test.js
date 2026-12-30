@@ -217,7 +217,7 @@ test('weather gives the local time and a packing tip only from real numbers', as
   const setup = goodDay()
   setup.routes[SKY] = { body: { current: { time: '2026-12-31T05:15', temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
   const { of } = await ask(setup, 'weather in Tokyo')
-  assert.equal(of('answer', 'weather')[0].note, 'Local time 05:15 · Tip: carry an umbrella, pack a warm jacket')
+  assert.equal(of('answer', 'weather')[0].note, 'Measured at 05:15 local time · Tip: carry an umbrella, pack a warm jacket')
   assert.equal((await ask(goodDay(), 'weather in Tokyo')).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')
 })
 
