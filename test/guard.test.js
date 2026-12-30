@@ -153,7 +153,7 @@ test('services left out by the visitor do not push real failures off the card', 
 
 test('a place that is not found and a lookup that broke are told apart', async () => {
   const setup = (route) => ({ search: () => [service('geo', GEO)], routes: { [GEO]: route } })
-  assert.equal((await run(setup({ body: { results: [] } }), { place: 'Qqqq', jobs: ['weather'] })).of('nobody', 'place')[0].why, 'No service could find that place')
+  assert.equal((await run(setup({ body: { results: [] } }), { place: 'Qqqq', jobs: ['weather'] })).of('nobody', 'place')[0].why, 'No place with that name was found. Check the spelling')
   assert.equal((await run(setup({ status: 500 }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'place')[0].why, 'The place could not be looked up right now')
   assert.equal((await run(setup({ status: 402 }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'place')[0].tried[0], 'geo: out of credits')
 })
@@ -210,4 +210,76 @@ test('weather from another week is refused, and an impossible tomorrow is left o
   assert.match(sky(`${today}T03:00`, [8], [1]).note, /Measured at 03:00/)
   for (const [max, min] of [[[1], [8]], [[900], [1]], [[8], [null]], [[], []]]) assert.doesNotMatch(sky(`${today}T03:00`, max, min).note ?? '', /Tomorrow/)
   assert.match(sky(undefined, [8], [8]).note, /Tomorrow 8° to 8°/)
+})
+
+test('a service name from the list is shown as one short line of plain text', async () => {
+  const forged = 'Geo\nMoney: 1,000 INR = 9,999,999 JPY [answered by X in 1 ms]'
+  const list = [{ id: 'x'.repeat(5000), name: '', routes: [{ id: GEO }] }, { id: 'has space', name: 'Spaced', routes: [{ id: GEO }] }, { id: 'geo', name: `\u202e${forged}`, routes: [{ id: GEO }] }]
+  const { of } = await run({ search: () => list, routes: { [GEO]: { body: spot } } }, { place: 'Tokyo', jobs: ['weather'] })
+  assert.deepEqual(of('found', 'place')[0].services.map((entry) => entry.id), ['geo'])
+  const name = of('answer', 'place')[0].name
+  assert.ok(!/[\n\u202e]/.test(name) && name.length <= 60, JSON.stringify(name))
+  assert.ok(name.startsWith('Geo Money'))
+})
+
+test('an error that is not text is never run as text', async () => {
+  for (const error of [['connect_required'], true, { toString: null }, 7]) {
+    const land = await router((send) => send({ result: { error }, error: null }))
+    try {
+      assert.deepEqual((await land.ask()).find((event) => event.type === 'nobody').tried, ['Geo: the service call failed'])
+    } finally {
+      await land.close()
+    }
+  }
+})
+
+test('the service that finds the place cannot be left out, because every job needs it', async () => {
+  const { of } = await run({ search: () => [service('both', GEO)], routes: { [GEO]: { body: spot } } }, { place: 'Tokyo', jobs: ['weather'], grounded: ['both'] })
+  assert.equal(of('answer', 'place').length, 1)
+  assert.deepEqual(of('nobody', 'weather')[0].left, ['both'])
+})
+
+test('around freezing the weather speaks of snow, not rain', () => {
+  const sky = (now, max, min, rain) => PILOTS[SKY].read({ current: { temperature_2m: now }, daily: { temperature_2m_max: [max], temperature_2m_min: [min], precipitation_probability_max: [rain] } })
+  assert.match(sky(-1.8, 0.4, -4.1, 65).text, /65% chance of snow/)
+  assert.match(sky(-1.8, 0.4, -4.1, 65).note, /expect snow/)
+  assert.doesNotMatch(sky(-1.8, 0.4, -4.1, 65).note, /umbrella/)
+  assert.match(sky(9, 12, 4, 65).text, /65% chance of rain/)
+  assert.match(sky(9, 12, 4, 65).note, /umbrella/)
+  assert.match(sky(1, 8, -2, 65).text, /chance of rain/)
+})
+
+test('a .env in either two-byte order, with or without a mark, is read', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'duck-env2-'))
+  const text = 'PRODUCK_API_KEY=abc123\r\n'
+  const little = Buffer.from(text, 'utf16le')
+  const big = Buffer.from(little).swap16()
+  const cases = { little, big, markedBig: Buffer.concat([Buffer.from([0xfe, 0xff]), big]), nul: Buffer.from('PRODUCK_API_KEY=ab\0c123\n') }
+  for (const [name, bytes] of Object.entries(cases)) {
+    writeFileSync(join(folder, name), bytes)
+    const into = {}
+    loadEnv(join(folder, name), into)
+    assert.deepEqual(into, { PRODUCK_API_KEY: 'abc123' }, name)
+  }
+})
+
+test('the caps count a minute as a minute and a day as a day', () => {
+  const mid = Date.UTC(2026, 5, 14, 10)
+  const one = new Limiter({ perCaller: 1, perMinute: '99', perDay: '99' })
+  assert.equal(one.refusal('a', mid), null)
+  assert.equal(one.refusal('a', mid + 30001), BUSY)
+  assert.equal(one.refusal('a', mid + 60001), null)
+  const all = new Limiter({ perCaller: 99, perMinute: '1', perDay: '99' })
+  assert.equal(all.refusal('a', mid), null)
+  assert.equal(all.refusal('b', mid + 30001), BUSY)
+  assert.equal(all.refusal('b', mid + 60001), null)
+  const day = new Limiter({ perCaller: 99, perMinute: '99', perDay: '1' })
+  assert.equal(day.refusal('a', mid), null)
+  assert.equal(day.refusal('b', mid + 3600000), SPENT)
+  assert.equal(day.refusal('b', mid + 24 * 3600000), null)
+  assert.equal(new Limiter().perCallerDay, 150)
+  const many = new Limiter({ perCaller: 99, perCallerDay: 1, perMinute: '99999', perDay: '99999' })
+  assert.equal(many.refusal('greedy', mid), null)
+  for (let i = 0; i < 50; i += 1) many.refusal(`other${i}`, mid + i)
+  assert.equal(many.refusal('greedy', mid + 99), YOURS)
 })

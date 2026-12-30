@@ -81,3 +81,22 @@ test('a question that is refused before Produck does not use up the quota', asyn
   }
   assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.8.8.8' })).status, 200)
 })
+
+test('a forwarded address is believed only when TRUST_PROXY is exactly 1', async () => {
+  for (const value of ['0', 'false', '']) {
+    process.env.TRUST_PROXY = value
+    try {
+      const first = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': `198.51.100.${value.length}` })
+      await first.text()
+      let refused = 0
+      for (let turn = 0; turn < 14; turn += 1) {
+        const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': `198.51.100.${10 + turn}` })
+        refused += response.status === 429
+        await response.text()
+      }
+      assert.ok(refused >= 3, `${JSON.stringify(value)}: ${refused} refused`)
+    } finally {
+      process.env.TRUST_PROXY = '1'
+    }
+  }
+})

@@ -239,6 +239,8 @@ function card(label, text, via, none, fixed, tried = [], left = []) {
   // Cards keep the order of the ducks, whichever answer lands first.
   const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
   $('answers').insertBefore(article, later ?? null)
+  // On a small screen the first answer is brought into view as it lands, not when everything is finished.
+  if (busy && !shown && matchMedia('(max-width: 900px)').matches) { shown = true; $('answers').scrollIntoView({ block: 'start', behavior: 'auto' }) }
 }
 
 const ORDER = ['Not sent', 'Stopped early', ...CREW.map(([, label]) => label)]
@@ -264,6 +266,7 @@ const lock = (on) => {
   for (const control of document.querySelectorAll('main button, main input, main select')) control.disabled = on
 }
 let finished = false
+let shown = false
 
 // One question at a time: the form is locked until the answer has finished streaming.
 async function ask(wanted, keepGrounded = false) {
@@ -271,6 +274,7 @@ async function ask(wanted, keepGrounded = false) {
   const focused = document.activeElement
   lock(true)
   finished = false
+  shown = false
   if (!keepGrounded) grounded.clear()
   asked = wanted
   reset()
@@ -331,7 +335,7 @@ async function ask(wanted, keepGrounded = false) {
 const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
 const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), ...(chosen().includes('money') ? { amount: Number($('amount').value), currency: $('currency').value } : {}) })
 const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
-const refuse = (why) => { $('answers').replaceChildren(); card('Not sent', why, null, true) }
+const refuse = (why) => { reset(); $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; card('Not sent', why, null, true) }
 
 for (const [id, label] of CREW.slice(1)) {
   const button = make('button', label)

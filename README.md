@@ -81,7 +81,7 @@ Open http://localhost:4320
 |---|---|---|
 | `PORT` | Port of the page | `4320` |
 | `HOST` | Address the server listens on | `127.0.0.1` |
-| `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12). A value that is not a whole number above zero is ignored | `60` |
+| `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12 a minute and 150 a day). A value that is not a whole number above zero is ignored | `60` |
 | `ASKS_PER_DAY` | Questions all visitors together may ask in a day | `3000` |
 | `PRODUCK_MCP_URL` | Address of the Produck MCP router | Produck's own |
 | `TRUST_PROXY` | Set to `1` behind a proxy, so visitors are told apart by the address the proxy adds | not set |
@@ -99,7 +99,7 @@ Ducksellite is also an MCP server over stdio, so an MCP client can ask it direct
 } } }
 ```
 
-The key is read from the same `.env` file. It gives the agent one tool, `ask_place`, with the fields `place`, `jobs`, `amount` and `currency`. The reply lists each answer with the service that gave it, every service that failed or was skipped, and any part no service could answer.
+The key is read from the same `.env` file. The server gives the agent one tool, `ask_place`, with the fields `place`, `jobs`, `amount` and `currency`. The reply lists each answer with the service that gave it, every service that failed or was skipped, and any part no service could answer.
 
 ## What is inside
 

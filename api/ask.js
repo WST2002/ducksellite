@@ -8,7 +8,7 @@ let agent
 // A forwarded address counts only behind a proxy that sets it; a direct caller could write anything there.
 function caller(request) {
   // The proxy appends the address it saw, so only the last entry is its own word.
-  const forwarded = process.env.VERCEL ? request.headers['x-real-ip'] : process.env.TRUST_PROXY ? String(request.headers['x-forwarded-for'] ?? '').split(',').at(-1) : null
+  const forwarded = process.env.VERCEL ? request.headers['x-real-ip'] : process.env.TRUST_PROXY === '1' ? String(request.headers['x-forwarded-for'] ?? '').split(',').at(-1) : null
   return String(forwarded ?? '').trim() || String(request.socket.remoteAddress)
 }
 
