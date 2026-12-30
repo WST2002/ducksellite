@@ -173,7 +173,8 @@ function frame(time) {
     sat.duck.rotation.y = -angle - Math.PI / 2
     {
       sat.duck.getWorldPosition(here).project(camera)
-      sat.tag.style.left = `${((here.x + 1) / 2) * width}px`
+      const half = sat.tag.offsetWidth / 2 + 6
+      sat.tag.style.left = `${Math.max(half, Math.min(width - half, ((here.x + 1) / 2) * width))}px`
       sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
       sat.tag.style.opacity = here.z < 1 ? 1 : 0
     }
