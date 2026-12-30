@@ -161,9 +161,10 @@ function frame(time) {
   }
   if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * 0.05; view.lat += (aim.lat - view.lat) * 0.05 }
   else if (!held && !calm) view.lon += 0.03
-  camera.position.copy(onGlobe(view.lat, view.lon, view.distance))
+  const small = width <= 760
+  camera.position.copy(onGlobe(view.lat, view.lon, view.distance * (small ? 1.75 : 1)))
   face.rotation.y = Math.atan2(camera.position.x, camera.position.z)
-  camera.lookAt(0, width > 760 ? 0.3 : -0.4, 0)
+  camera.lookAt(0, small ? -2.3 : 0.3, 0)
   if (width > 760) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
   else camera.clearViewOffset()
   for (const sat of ducks.values()) {

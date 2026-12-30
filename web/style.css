@@ -23,7 +23,7 @@ input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px 
 button { padding: 11px 18px; border: 0; border-radius: 3px; background: var(--duck); color: #0a0a0b; font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .55; cursor: wait; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chips button { padding: 5px 10px; font-size: 13px; font-weight: 500; background: rgba(255, 255, 255, .08); color: var(--ink); border: 1px solid var(--line); }
+.chips button { text-align: left; padding: 5px 10px; font-size: 13px; font-weight: 500; background: rgba(255, 255, 255, .08); color: var(--ink); border: 1px solid var(--line); }
 #answers { display: flex; flex-direction: column; gap: 8px; }
 #answers article { padding: 12px 14px; border-left: 4px solid var(--good); animation: land .35s ease-out; }
 #answers article.none { border-left-color: var(--bad); }
@@ -40,7 +40,8 @@ footer { position: fixed; left: 20px; bottom: 14px; right: 20px; color: var(--di
 footer a { color: var(--duck); }
 @keyframes land { from { opacity: 0; transform: translateY(-6px); } }
 @media (max-width: 760px) {
-  main { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 56vh; }
+  main { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 54vh; }
+  header p { font-size: 12px; }
   footer { display: none; } h1 { font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) { #answers article { animation: none; } }

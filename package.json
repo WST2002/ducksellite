@@ -9,6 +9,10 @@
   },
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "mcp": "node --env-file=.env mcp.js"
+  },
+  "bin": {
+    "ducksellite-mcp": "mcp.js"
   }
 }
