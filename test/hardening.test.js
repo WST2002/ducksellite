@@ -169,7 +169,7 @@ test('numbers are shown the way a person reads them', () => {
   assert.equal(sky({ temperature_2m: 5 }, { temperature_2m_max: [1e-7], temperature_2m_min: [-1e-7], precipitation_probability_max: [33.33333] }).text, '5°C now, 0° to 0° today, 33% chance of rain')
   assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T25:99` }).note, null)
   assert.equal(sky({ temperature_2m: 5, time: '2019-06-01T03:00' }), null)
-  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'Measured at 03:00 local time · Tip: pack a warm jacket'.replace(' · Tip: pack a warm jacket', ''))
+  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'As of 03:00 local time · Tip: pack a warm jacket'.replace(' · Tip: pack a warm jacket', ''))
   assert.equal(sky({ temperature_2m: 60 }, { temperature_2m_max: [10], temperature_2m_min: [-5] }).text, '60°C now')
   const facts = { home: 'USD', amount: 5, spot: { countryCode: 'JP' } }
   const fx = (row) => PILOTS[FX].read([{ base: 'USD', quote: 'JPY', ...row }], facts)

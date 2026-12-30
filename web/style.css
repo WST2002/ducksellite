@@ -79,5 +79,7 @@ main :disabled { opacity: .5; cursor: wait; }
 .ground { white-space: normal; text-align: left; max-width: 100%; }
 @media (max-width: 900px) { #count { display: none; } .tag { max-width: 190px; } .again { display: block; } }
 @media (max-width: 1000px) { #count { display: none; } }
-@media (max-width: 600px) { .tag { max-width: 120px; } }
+@media (max-width: 599px) { .tag { max-width: 120px; } }
+#log:focus-visible { outline: 2px solid var(--duck); outline-offset: 2px; }
+#place::placeholder { color: #9aa3b5; }
 #pitch, #count { margin-left: 0; padding-left: 0; }

@@ -42,13 +42,15 @@ async function askPlace(wanted) {
   const lines = events.flatMap((event) => {
     if (event.type === 'found') for (const service of event.services) names.set(service.id, service.name)
     if (event.type === 'fail' || event.type === 'skip') (before[event.job] ??= []).push(`${names.get(event.service) ?? event.service} ${event.type === 'fail' ? 'failed' : 'was skipped'} (${event.why})`)
-    const earlier = before[event.job]?.length ? ` Before that: ${before[event.job].join('; ')}.` : ''
-    if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${earlier}`]
-    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${earlier}`]
+    const told = before[event.job]?.join('; ')
+    if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${told ? ` Before that: ${told}.` : ''}`].map((text) => ({ job: event.job, text }))
+    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${told ? ` Tried: ${told}.` : ''}`].map((text) => ({ job: event.job, text }))
     return []
   })
   const useful = events.some((event) => (event.type === 'answer' && event.job !== 'place') || event.calm)
-  return { text: lines.join('\n'), failed: !useful }
+  // Parts come back in the order they finished; the reply keeps one fixed order.
+  const order = ['place', ...JOBS.map((job) => job.id)]
+  return { text: lines.sort((a, b) => order.indexOf(a.job) - order.indexOf(b.job)).map((line) => line.text).join('\n'), failed: !useful }
 }
 
 const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']

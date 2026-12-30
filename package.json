@@ -1,7 +1,7 @@
 {
   "name": "ducksellite",
   "version": "0.1.0",
-  "description": "Know a place before you go: one duck per job finds and flies the best service for it through Produck, live.",
+  "description": "Know a place before you go: one duck per job finds a service for it through Produck and shows which one answered, live.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -11,9 +11,6 @@
     "start": "node server.js",
     "test": "node --test --test-timeout=60000",
     "mcp": "node mcp.js"
-  },
-  "bin": {
-    "ducksellite-mcp": "mcp.js"
   },
   "private": true,
   "repository": {

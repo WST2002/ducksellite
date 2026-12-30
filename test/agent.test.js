@@ -200,7 +200,7 @@ test('a grounded service is never called, and the next one answers or nobody doe
     await land.close()
   }
   assert.equal(land.seen.filter((hit) => hit.route_id === SKY).length, 0)
-  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'left out by you')
+  assert.equal(events.filter((event) => event.type === 'skip' && event.job === 'weather' && event.why === 'left out by you').length, 1)
   assert.equal(events.filter((event) => event.type === 'nobody' && event.job === 'weather').length, 1)
   assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'money').length, 1)
 })
@@ -209,7 +209,7 @@ test('weather gives the local time and a packing tip only from real numbers', as
   const setup = goodDay()
   setup.routes[SKY] = { body: { current: { time: '2026-12-31T05:15', temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
   const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
-  assert.equal(of('answer', 'weather')[0].note, 'Measured at 05:15 local time · Tip: carry an umbrella, pack a warm jacket')
+  assert.equal(of('answer', 'weather')[0].note, 'As of 05:15 local time · Tip: carry an umbrella, pack a warm jacket')
   assert.equal((await ask(goodDay(), { place: 'Tokyo', jobs: ['weather'] })).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')
 })
 

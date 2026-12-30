@@ -42,9 +42,9 @@ async function router(execute) {
     execute(send, response)
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const ask = async () => {
+  const ask = async (agent = {}, produck = {}) => {
     const events = []
-    await new Agent({ produck: new Produck({ key: 'k', base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5 }) }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
+    await new Agent({ produck: new Produck({ key: 'k', base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5, ...produck }), ...agent }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
     return events
   }
   return { seen, ask, close: () => new Promise((resolve) => server.close(resolve)) }
@@ -148,7 +148,7 @@ test('services left out by the visitor do not push real failures off the card', 
   const names = ['a', 'b', 'c', 'd', 'e']
   const { of } = await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : names.map((name) => service(name, SKY))), routes: { [GEO]: { body: spot }, [SKY]: { status: 503 } } }, { place: 'Tokyo', jobs: ['weather'], grounded: ['a'] })
   assert.deepEqual(of('nobody', 'weather')[0].tried, ['b: error 503', 'c: error 503', 'd: error 503', 'e: error 503'])
-  assert.equal(of('fail', 'weather').filter((event) => event.why === 'left out by you').length, 1)
+  assert.equal(of('skip', 'weather').filter((event) => event.why === 'left out by you').length, 1)
 })
 
 test('a place that is not found and a lookup that broke are told apart', async () => {
@@ -207,7 +207,7 @@ test('weather from another week is refused, and an impossible tomorrow is left o
   const sky = (time, max, min) => PILOTS[SKY].read({ current: { temperature_2m: 5, time }, daily: { temperature_2m_max: [9, ...max], temperature_2m_min: [2, ...min], precipitation_probability_max: [10] } })
   assert.equal(sky('2019-06-01T03:00', [8], [1]), null)
   assert.match(sky(`${today}T03:00`, [8], [1]).note, /Tomorrow 1° to 8°/)
-  assert.match(sky(`${today}T03:00`, [8], [1]).note, /Measured at 03:00/)
+  assert.match(sky(`${today}T03:00`, [8], [1]).note, /As of 03:00/)
   for (const [max, min] of [[[1], [8]], [[900], [1]], [[8], [null]], [[], []]]) assert.doesNotMatch(sky(`${today}T03:00`, max, min).note ?? '', /Tomorrow/)
   assert.match(sky(undefined, [8], [8]).note, /Tomorrow 8° to 8°/)
 })
@@ -282,4 +282,29 @@ test('the caps count a minute as a minute and a day as a day', () => {
   assert.equal(many.refusal('greedy', mid), null)
   for (let i = 0; i < 50; i += 1) many.refusal(`other${i}`, mid + i)
   assert.equal(many.refusal('greedy', mid + 99), YOURS)
+})
+
+test('nothing is sent to the router once the time of a question is over', async () => {
+  const land = await router((send, response) => setTimeout(() => response.writeHead(429).end(), 250))
+  try {
+    const events = await land.ask({ patienceMs: 300 }, { waitMs: 150, timeoutMs: 2000 })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.equal(land.seen.execute, 1)
+    assert.equal(events.at(-1).requests, 2)
+    assert.equal(events.find((event) => event.type === 'nobody').why, 'Ran out of time')
+  } finally {
+    await land.close()
+  }
+})
+
+test('a list remembered from an earlier question is said to be remembered', async () => {
+  const land = await world({ search: () => [service('geo', GEO)], routes: { [GEO]: { body: spot } } })
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 300 }) })
+    const found = async () => { const events = []; await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event)); return events.filter((event) => event.type === 'found').map((event) => event.remembered) }
+    assert.deepEqual(await found(), [false, false])
+    assert.deepEqual(await found(), [true, true])
+  } finally {
+    await land.close()
+  }
 })

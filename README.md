@@ -1,6 +1,6 @@
 # Ducksellite
 
-**Know a place before you go. See which service answered every part, found through Produck at the moment you ask.**
+**Know a place before you go. See which service answered each part of the answer, found through Produck.**
 
 ![Ducksellite answering about Tokyo](docs/ducksellite.png)
 
@@ -42,7 +42,7 @@ A reply is shown only when it passes the check for its job. For example:
 - a page that only lists several meanings of a name, or one about another title, is not taken as the description of a place
 - each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
-- a service that is out of credits, not allowed, silent or broken is marked failed, and the card that could not be answered says who was tried and why
+- a service that is out of credits, not allowed, silent or broken is marked failed, and a card that got no answer says who was tried and why
 - a service or router that says it is too busy is asked once more; a search is also repeated when the router is unreachable, but a call to a service is never sent twice when the first one may have gone through
 - a key the router does not accept is reported as such, with the name of the setting to check
 - one question has 45 seconds in all; a part that is not answered by then is shown as "Ran out of time"
@@ -106,11 +106,11 @@ The key is read from the same `.env` file. The server gives the agent one tool, 
 | Path | What it holds |
 |---|---|
 | `lib/produck.js` | Client for the Produck MCP router |
-| `lib/jobs.js` | Location and the six jobs, with the goal each one hands to Produck |
+| `lib/jobs.js` | The seven jobs (Location first), with the goal each one hands to Produck |
 | `lib/money.js` | Which currency a country uses |
 | `lib/env.js`, `lib/limit.js` | Reads the `.env` file; the caps on questions |
 | `lib/pilots.js` | How to ask each known route and how to check its reply |
-| `lib/agent.js` | Find services, fly the best, fall back, report every step |
+| `lib/agent.js` | Find services, try them in Produck's order, fall back, report every step |
 | `api/ask.js`, `server.js` | Streams the steps to the page as they happen |
 | `web/` | Planet Duck, the seven ducks, cards and flight log |
 | `mcp.js` | The MCP server for other agents |

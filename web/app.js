@@ -174,7 +174,7 @@ function frame(time) {
   const small = width <= 900
   camera.position.copy(onGlobe(view.lat, view.lon, view.distance * (small ? 1.75 : 1)))
   face.rotation.y = Math.atan2(camera.position.x, camera.position.z)
-  camera.lookAt(0, small ? -2.3 : 0.3, 0)
+  camera.lookAt(0, small ? -1.7 : 0.3, 0)
   if (width > 900) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
   else camera.clearViewOffset()
   for (const sat of ducks.values()) {
@@ -248,9 +248,9 @@ const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').
 
 const SHOW = {
   look: (e) => mark(e.job, 'found', 'asking Produck'),
-  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: Produck lists ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? 'Produck listed, a moment ago,' : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
-  try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
+  try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
   answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place' || !e.spare); say(`${e.label} answered by ${e.name}`, 'answer') },
@@ -328,14 +328,15 @@ async function ask(wanted, keepGrounded = false) {
     again.type = 'button'
     again.addEventListener('click', () => { $('ask').scrollIntoView({ block: 'start' }); $('place').focus(); $('place').select() })
     $('answers').append(again)
-    if (small || $('answers').getBoundingClientRect().top > innerHeight - 80) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    // The view was already brought here when the first answer landed; it is not moved again under the reader.
+    if (!shown && (small || $('answers').getBoundingClientRect().top > innerHeight - 80)) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   }
 }
 
 const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
 const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), ...(chosen().includes('money') ? { amount: Number($('amount').value), currency: $('currency').value } : {}) })
 const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
-const refuse = (why) => { reset(); $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; card('Not sent', why, null, true) }
+const refuse = (why) => { reset(); $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; card('Not sent', why, null, true); if (matchMedia('(max-width: 900px)').matches) $('answers').scrollIntoView({ block: 'start' }) }
 
 for (const [id, label] of CREW.slice(1)) {
   const button = make('button', label)
