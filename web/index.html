@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ducksellite: watch your agent pick the best service</title>
-<meta name="description" content="Ask about any place on Earth and watch an agent find and pick the best service for each part of the answer, live.">
+<title>Ducksellite: know a place before you go</title>
+<meta name="description" content="Name a place and watch one duck per job find and fly the best service for it, live: weather, your budget in local money, and more.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,13 +17,18 @@
 </header>
 <main>
   <form id="ask">
-    <label for="question">Ask about any place on Earth</label>
+    <label for="place">Where are you going?</label>
     <div class="row">
-      <input id="question" name="question" maxlength="200" autocomplete="off" placeholder="What is 50,000 worth in Tokyo, and will it rain?" required aria-describedby="hint">
-      <button id="go">Ask</button>
+      <input id="place" name="place" maxlength="60" autocomplete="off" placeholder="Tokyo" required>
+      <button id="go">Send the ducks</button>
     </div>
-    <div id="ideas" class="chips"></div>
-    <p id="hint">Amounts are read as Indian rupees unless you write $, €, £ or ¥.</p>
+    <fieldset id="jobs"><legend>What do you need to know before you go?</legend></fieldset>
+    <div id="purse" class="row">
+      <label for="amount">Your budget</label>
+      <input id="amount" type="number" inputmode="decimal" min="1" max="999999999" step="any" value="50000">
+      <select id="currency" aria-label="Your currency"></select>
+    </div>
+    <div id="ideas" class="chips"><span>Try</span></div>
   </form>
   <section id="answers" aria-live="polite"></section>
   <details id="flight" open>
@@ -31,7 +36,7 @@
     <ol id="log" aria-live="polite"></ol>
   </details>
 </main>
-<footer>Every duck has one job. For each question it asks <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a> which service can do that job, then flies the best one.</footer>
+<footer>Every duck has one job. Each time you ask, it asks <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a> which service can do that job, then flies the best one.</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

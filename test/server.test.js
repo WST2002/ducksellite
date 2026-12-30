@@ -34,7 +34,7 @@ const post = (body, headers = {}) => fetch(url, { method: 'POST', headers: { 'co
 const lines = async (response) => (await response.text()).trim().split('\n').map((line) => JSON.parse(line))
 
 test('a question streams its steps and never leaks the key', async () => {
-  const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.0.0.1' })
+  const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.0.0.1' })
   assert.equal(response.status, 200)
   const text = await response.clone().text()
   assert.ok(!text.includes('secret-test-key'))
@@ -44,13 +44,13 @@ test('a question streams its steps and never leaks the key', async () => {
 })
 
 test('markup in a place name comes back only as plain JSON text', async () => {
-  const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.0.0.2' })
+  const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.0.0.2' })
   assert.match(response.headers.get('content-type'), /ndjson/)
   assert.equal((await lines(response)).find((event) => event.type === 'spot').name, '<img src=x onerror=alert(1)>')
 })
 
 test('broken, wrong and oversized requests are refused with a reason', async () => {
-  for (const [body, status] of [['nonsense', 400], ['null', 400], ['[]', 200], ['"text"', 400], [JSON.stringify({ question: 'x'.repeat(5000) }), 400]]) {
+  for (const [body, status] of [['nonsense', 400], ['null', 400], ['[]', 200], ['"text"', 400], [JSON.stringify({ place: 'x'.repeat(5000) }), 400]]) {
     const response = await post(body, { 'x-forwarded-for': `10.1.0.${status}` })
     assert.equal(response.status, status, body.slice(0, 20))
     if (status === 400) assert.ok((await response.json()).error)
@@ -60,7 +60,7 @@ test('broken, wrong and oversized requests are refused with a reason', async () 
 })
 
 test('odd field types do not crash the agent', async () => {
-  const response = await post(JSON.stringify({ question: { a: 1 }, place: ['Tokyo'], grounded: 'open-meteo' }), { 'x-forwarded-for': '10.0.0.3' })
+  const response = await post(JSON.stringify({ place: ['Tokyo'], jobs: 'weather', amount: 'many', currency: { a: 1 }, grounded: 'open-meteo' }), { 'x-forwarded-for': '10.0.0.3' })
   assert.equal(response.status, 200)
   assert.equal((await lines(response)).at(-1).type, 'done')
 })
@@ -68,18 +68,18 @@ test('odd field types do not crash the agent', async () => {
 test('one visitor is slowed after eight questions a minute, another is not', async () => {
   const statuses = []
   for (let turn = 0; turn < 10; turn += 1) {
-    const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.9.9.9' })
+    const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.9.9.9' })
     statuses.push(response.status)
     await response.text()
   }
   assert.deepEqual(statuses.slice(8), [429, 429])
-  assert.equal((await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.9.9.8' })).status, 200)
+  assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.9.9.8' })).status, 200)
 })
 
 test('inventing a new address for every request does not get past the shared cap', async () => {
   const statuses = []
   for (let turn = 0; turn < 40; turn += 1) {
-    const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': `172.16.${turn}.1` })
+    const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': `172.16.${turn}.1` })
     statuses.push(response.status)
     await response.text()
   }
@@ -90,12 +90,23 @@ test('inventing a new address for every request does not get past the shared cap
 test('junk and place-less requests never use up the quota of real questions', async () => {
   for (let turn = 0; turn < 12; turn += 1) {
     await (await post('junk', { 'x-forwarded-for': '10.7.7.7' })).text()
-    await (await post(JSON.stringify({ question: 'what is the weather' }), { 'x-forwarded-for': '10.7.7.7' })).text()
+    await (await post(JSON.stringify({ jobs: ['weather'] }), { 'x-forwarded-for': '10.7.7.7' })).text()
   }
   await new Promise((resolve) => setTimeout(resolve, 10))
   const before = land.seen.length
-  const response = await post(JSON.stringify({ question: 'what is the weather' }), { 'x-forwarded-for': '10.7.7.7' })
+  const response = await post(JSON.stringify({ jobs: ['weather'] }), { 'x-forwarded-for': '10.7.7.7' })
   assert.equal(response.status, 200)
   assert.equal((await lines(response))[0].type, 'stopped')
   assert.equal(land.seen.length, before)
+})
+
+test('an address the caller wrote in front of the real one is not believed', async () => {
+  for (let turn = 0; turn < 8; turn += 1) await (await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': `203.0.113.${turn}, 10.5.5.5` })).text()
+  assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '203.0.113.99, 10.5.5.5' })).status, 429)
+})
+
+test('a wrong method is told which one to use', async () => {
+  const get = await fetch(url)
+  assert.equal(get.status, 405)
+  assert.equal(get.headers.get('allow'), 'POST')
 })

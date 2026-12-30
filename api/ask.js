@@ -1,5 +1,4 @@
 import { Agent } from '../lib/agent.js'
-import { placesIn } from '../lib/jobs.js'
 import { Produck } from '../lib/produck.js'
 
 const PER_MINUTE = 8
@@ -21,8 +20,9 @@ function allowed(who, now = Date.now()) {
 
 // A forwarded address counts only behind a proxy that sets it; a direct caller could write anything there.
 function caller(request) {
-  const forwarded = process.env.VERCEL || process.env.TRUST_PROXY ? request.headers['x-forwarded-for'] : null
-  return String(forwarded ?? request.socket.remoteAddress).split(',')[0].trim()
+  // The proxy appends the address it saw, so only the last entry is its own word.
+  const forwarded = process.env.VERCEL ? request.headers['x-real-ip'] : process.env.TRUST_PROXY ? String(request.headers['x-forwarded-for'] ?? '').split(',').at(-1) : null
+  return String(forwarded ?? '').trim() || String(request.socket.remoteAddress)
 }
 
 async function bodyOf(request) {
@@ -34,19 +34,19 @@ async function bodyOf(request) {
   }
   const parsed = JSON.parse(raw)
   if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-  return { question: parsed.question, place: parsed.place, grounded: parsed.grounded }
+  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded }
 }
 
-const reaches = ({ question, place }) => (typeof place === 'string' && place.trim()) || (typeof question === 'string' && placesIn(question).length)
+const reaches = ({ place }) => typeof place === 'string' && place.trim() && place.trim().length <= 60
 
 export default async function ask(request, response) {
-  const refuse = (status, why) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: why }))
-  if (request.method !== 'POST') return refuse(405, 'Use POST')
+  const refuse = (status, why, more = {}) => response.writeHead(status, { 'content-type': 'application/json', ...more }).end(JSON.stringify({ error: why }))
+  if (request.method !== 'POST') return refuse(405, 'Use POST', { allow: 'POST' })
   let input
   try {
     input = await bodyOf(request)
   } catch {
-    return refuse(400, 'Send JSON like {"question":"weather in Tokyo"}')
+    return refuse(400, 'Send JSON like {"place":"Tokyo","jobs":["weather"]}')
   }
   if (reaches(input) && !allowed(caller(request))) return refuse(429, 'Too many questions, try again in a minute')
   try {

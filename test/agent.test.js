@@ -33,7 +33,7 @@ async function ask(setup, input, timeoutMs = 400) {
   const events = []
   try {
     const agent = new Agent({ produck: new Produck({ key: 'test-key', base: land.base, timeoutMs }) })
-    await agent.ask(typeof input === 'string' ? { question: input } : input, (event) => events.push(event))
+    await agent.ask(input, (event) => events.push(event))
   } finally {
     await land.close()
   }
@@ -45,7 +45,7 @@ test('a service that is out of credits is never shown as an answer, and the next
   const setup = goodDay()
   setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('rich-weather', 'x:get:/sky'), service('open-meteo', SKY)])
   setup.routes['x:get:/sky'] = { refused: 'out_of_credits' }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('skip', 'weather').length, 1)
   assert.equal(of('answer', 'weather')[0].service, 'open-meteo')
 })
@@ -54,7 +54,7 @@ test('out of credits on a known route is reported in plain words and the answer 
   const setup = goodDay()
   setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('first', WIKI), service('open-meteo', SKY)])
   setup.routes[WIKI] = { refused: 'out_of_credits' }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('fail', 'weather')[0].why, 'out of credits')
   assert.equal(of('answer', 'weather')[0].service, 'open-meteo')
 })
@@ -62,7 +62,7 @@ test('out of credits on a known route is reported in plain words and the answer 
 test('a reply that looks fine but holds an impossible temperature is refused', async () => {
   const setup = goodDay()
   setup.routes[SKY] = { body: { current: { temperature_2m: 900 } } }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('answer', 'weather').length, 0)
   assert.equal(of('fail', 'weather')[0].why, 'answer had nothing usable')
   assert.equal(of('nobody', 'weather').length, 1)
@@ -72,7 +72,7 @@ test('garbage replies of every shape never become an answer and never crash', as
   for (const body of [null, 'oops', 42, [], { current: null }, { current: { temperature_2m: '9' } }, { current: { temperature_2m: NaN } }]) {
     const setup = goodDay()
     setup.routes[SKY] = { body }
-    const { of } = await ask(setup, 'weather in Tokyo')
+    const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
     assert.equal(of('answer', 'weather').length, 0, JSON.stringify(body))
     assert.equal(of('done').length, 1)
   }
@@ -81,7 +81,7 @@ test('garbage replies of every shape never become an answer and never crash', as
 test('a service that fails inside a 200 is a failure', async () => {
   const setup = goodDay()
   setup.routes[SKY] = { status: 503, body: { error: 'upstream down' } }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('fail', 'weather')[0].why, 'error 503')
   assert.equal(of('answer', 'weather').length, 0)
 })
@@ -89,7 +89,7 @@ test('a service that fails inside a 200 is a failure', async () => {
 test('a service that never answers is given up on, and the rest still finish', async () => {
   const setup = goodDay()
   setup.routes[SKY] = { hang: true }
-  const { of } = await ask(setup, 'weather and money in Tokyo', 150)
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather', 'money'] }, 150)
   assert.equal(of('fail', 'weather')[0].why, 'no answer in time')
   assert.equal(of('answer', 'money').length, 1)
   assert.equal(of('done').length, 1)
@@ -98,7 +98,7 @@ test('a service that never answers is given up on, and the rest still finish', a
 test('when the place cannot be found nothing else is asked', async () => {
   const setup = goodDay()
   setup.routes[GEO] = { body: { results: [] } }
-  const { of, seen } = await ask(setup, 'weather in Qqqqzz')
+  const { of, seen } = await ask(setup, { place: 'Qqqqzz', jobs: ['weather'] })
   assert.equal(of('nobody', 'place').length, 1)
   assert.equal(of('answer').length, 0)
   assert.equal(seen.filter((hit) => hit.route_id === SKY).length, 0)
@@ -107,27 +107,27 @@ test('when the place cannot be found nothing else is asked', async () => {
 test('coordinates outside the Earth are refused', async () => {
   const setup = goodDay()
   setup.routes[GEO] = { body: { results: [{ name: 'Nowhere', latitude: 400, longitude: 10 }] } }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('spot').length, 0)
 })
 
 test('when Produck search is down the agent says so and stops', async () => {
-  const { of } = await ask({ search: () => 'DOWN' }, 'weather in Tokyo')
+  const { of } = await ask({ search: () => 'DOWN' }, { place: 'Tokyo', jobs: ['weather'] })
   assert.match(of('nobody', 'place')[0].why, /search failed/)
   assert.equal(of('done').length, 1)
 })
 
-test('a question without a place is stopped before any request', async () => {
-  const { of, seen } = await ask(goodDay(), 'what is the weather')
+test('a request without a place is stopped before any request', async () => {
+  const { of, seen } = await ask(goodDay(), { jobs: ['weather'] })
   assert.match(of('stopped')[0].why, /Name a place/)
   assert.equal(seen.length, 0)
 })
 
 test('hostile and oversized input is stopped or passed on only as data', async () => {
-  const long = await ask(goodDay(), `weather in Tokyo ${'x'.repeat(300)}`)
+  const long = await ask(goodDay(), { place: 'x'.repeat(300) })
   assert.equal(long.of('stopped').length, 1)
   assert.equal(long.seen.length, 0)
-  const sneaky = await ask(goodDay(), { question: 'weather', place: '"); return process.env //' })
+  const sneaky = await ask(goodDay(), { jobs: ['weather'], place: '"); return process.env //' })
   const search = sneaky.seen.find((hit) => hit.tool === 'search')
   assert.ok(!search.code.includes('process.env'))
   const sent = sneaky.seen.find((hit) => hit.tool === 'execute')
@@ -135,29 +135,29 @@ test('hostile and oversized input is stopped or passed on only as data', async (
 })
 
 test('money converts the asked amount with the rate of the right pair only', async () => {
-  const { of } = await ask(goodDay(), 'how much is 50,000 worth in Tokyo')
+  const { of } = await ask(goodDay(), { place: 'Tokyo', jobs: ['money'], amount: 50000 })
   assert.equal(of('answer', 'money')[0].text, '50,000 INR = 85,000 JPY')
   const wrong = goodDay()
   wrong.routes[FX] = { body: [{ base: 'USD', quote: 'JPY', rate: 150 }] }
-  assert.equal((await ask(wrong, 'money in Tokyo')).of('answer', 'money').length, 0)
+  assert.equal((await ask(wrong, { place: 'Tokyo', jobs: ['money'] })).of('answer', 'money').length, 0)
   const negative = goodDay()
   negative.routes[FX] = { body: [{ base: 'INR', quote: 'JPY', rate: -1 }] }
-  assert.equal((await ask(negative, 'money in Tokyo')).of('answer', 'money').length, 0)
+  assert.equal((await ask(negative, { place: 'Tokyo', jobs: ['money'] })).of('answer', 'money').length, 0)
 })
 
 test('money inside the home country is skipped, not invented', async () => {
   const setup = goodDay()
   setup.routes[GEO] = { body: { results: [{ name: 'Delhi', country: 'India', country_code: 'IN', latitude: 28.6, longitude: 77.2 }] } }
-  const { of } = await ask(setup, 'money in Delhi')
+  const { of } = await ask(setup, { place: 'Delhi', jobs: ['money'] })
   assert.equal(of('answer', 'money').length, 0)
-  assert.equal(of('nobody', 'money')[0].why, 'It uses INR, the same currency you asked in')
+  assert.equal(of('nobody', 'money')[0].why, 'It uses INR, the same currency you chose')
   assert.equal(of('try', 'money').length, 0)
 })
 
-test('a plain question gets the overview, and one bad job does not hide the others', async () => {
+test('a place alone gets the overview, and one bad job does not hide the others', async () => {
   const setup = goodDay()
   setup.routes[WIKI] = { status: 404, body: {} }
-  const { of } = await ask(setup, { question: '', place: 'Tokyo' })
+  const { of } = await ask(setup, { place: 'Tokyo' })
   assert.deepEqual(of('answer').map((event) => event.job).sort(), ['money', 'place', 'weather'])
   assert.equal(of('nobody', 'about').length, 1)
 })
@@ -166,9 +166,9 @@ test('the list of services is asked once and remembered for the next question', 
   const land = await world(goodDay())
   try {
     const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }) })
-    await agent.ask({ question: 'weather in Tokyo' }, () => {})
+    await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, () => {})
     const first = land.seen.filter((hit) => hit.tool === 'search').length
-    await agent.ask({ question: 'weather in Tokyo' }, () => {})
+    await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, () => {})
     assert.equal(land.seen.filter((hit) => hit.tool === 'search').length, first)
   } finally {
     await land.close()
@@ -176,7 +176,7 @@ test('the list of services is asked once and remembered for the next question', 
 })
 
 test('the key is sent only as a header and a missing key is refused', async () => {
-  const { seen } = await ask(goodDay(), 'weather in Tokyo')
+  const { seen } = await ask(goodDay(), { place: 'Tokyo', jobs: ['weather'] })
   assert.ok(!JSON.stringify(seen).includes('test-key'))
   assert.throws(() => new Produck({ key: '' }), /PRODUCK_API_KEY is missing/)
 })
@@ -184,16 +184,16 @@ test('the key is sent only as a header and a missing key is refused', async () =
 test('only what was asked is answered, and a long text ends on a whole sentence', async () => {
   const setup = goodDay()
   setup.routes[WIKI] = { body: { extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
-  const asked = await ask(setup, 'What is 50,000 worth in Tokyo, and will it rain?')
+  const asked = await ask(setup, { place: 'Tokyo', jobs: ['weather', 'money'] })
   assert.deepEqual(asked.of('answer').map((event) => event.job).sort(), ['money', 'place', 'weather'])
-  const about = (await ask(setup, 'tell me about Tokyo')).of('answer', 'about')[0].text
+  const about = (await ask(setup, { place: 'Tokyo', jobs: ['about'] })).of('answer', 'about')[0].text
   assert.ok(about.length <= 260 && about.endsWith('.'), about)
 })
 
 test('a crash inside Produck execute is a failure with its reason, never an answer', async () => {
   const setup = goodDay()
   setup.routes[SKY] = { crash: 'sandbox exploded' }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('fail', 'weather')[0].why, 'sandbox exploded')
   assert.equal(of('answer', 'weather').length, 0)
 })
@@ -204,7 +204,7 @@ test('a grounded service is never called, and the next one answers or nobody doe
   const events = []
   try {
     const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }) })
-    await agent.ask({ question: 'weather and money in Tokyo', grounded: ['open-meteo', 42, null] }, (event) => events.push(event))
+    await agent.ask({ place: 'Tokyo', jobs: ['weather', 'money'], grounded: ['open-meteo', 42, null] }, (event) => events.push(event))
   } finally {
     await land.close()
   }
@@ -217,9 +217,9 @@ test('a grounded service is never called, and the next one answers or nobody doe
 test('weather gives the local time and a packing tip only from real numbers', async () => {
   const setup = goodDay()
   setup.routes[SKY] = { body: { current: { time: '2026-12-31T05:15', temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
-  const { of } = await ask(setup, 'weather in Tokyo')
+  const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('answer', 'weather')[0].note, 'Measured at 05:15 local time · Tip: carry an umbrella, pack a warm jacket')
-  assert.equal((await ask(goodDay(), 'weather in Tokyo')).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')
+  assert.equal((await ask(goodDay(), { place: 'Tokyo', jobs: ['weather'] })).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')
 })
 
 test('when the first money service is out of credits the second one answers with the same pair', async () => {
@@ -227,11 +227,11 @@ test('when the first money service is out of credits the second one answers with
   const TWELVE = 'twelve-data:get:/exchange_rate'
   setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('twelve-data', TWELVE), service('frankfurter', FX)])
   setup.routes[TWELVE] = { refused: 'out_of_credits' }
-  const first = await ask(setup, 'money in Tokyo')
+  const first = await ask(setup, { place: 'Tokyo', jobs: ['money'] })
   assert.equal(first.of('fail', 'money')[0].why, 'out of credits')
   assert.equal(first.of('answer', 'money')[0].service, 'frankfurter')
   setup.routes[TWELVE] = { body: { symbol: 'USD/JPY', rate: 150 } }
-  assert.equal((await ask(setup, 'money in Tokyo')).of('answer', 'money')[0].service, 'frankfurter')
+  assert.equal((await ask(setup, { place: 'Tokyo', jobs: ['money'] })).of('answer', 'money')[0].service, 'frankfurter')
   setup.routes[TWELVE] = { body: { symbol: 'INR/JPY', rate: 1.7 } }
-  assert.equal((await ask(setup, '100 in Tokyo')).of('answer', 'money')[0].text, '100 INR = 170 JPY')
+  assert.equal((await ask(setup, { place: 'Tokyo', jobs: ['money'], amount: 100 })).of('answer', 'money')[0].text, '100 INR = 170 JPY')
 })

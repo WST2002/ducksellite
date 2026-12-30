@@ -2,37 +2,53 @@
 // Lets any MCP client ask Ducksellite about a place over stdio.
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
+import { HOMES } from './lib/jobs.js'
 import { Produck } from './lib/produck.js'
 
+const JOBS = ['weather', 'money', 'about', 'companies', 'research', 'code']
 const TOOL = {
   name: 'ask_place',
-  description: 'Ask about any place on Earth: weather, money, about, companies, research, open source. Each part is answered by the best service found through Produck, and the reply names that service. Parts no service could answer are listed as unanswered.',
-  inputSchema: { type: 'object', properties: { question: { type: 'string', maxLength: 200, description: 'For example: What is 50,000 worth in Tokyo, and will it rain?' } }, required: ['question'], additionalProperties: false }
+  description: 'What to know about a place before going there: weather, a budget in local money, a short description, registered companies, research, open source. Each part is answered by a service found through Produck, and the reply names that service, every service that failed or was skipped, and every part left unanswered.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
+      jobs: { type: 'array', items: { enum: JOBS }, description: 'What to find out. Left out: weather, money and about' },
+      amount: { type: 'number', exclusiveMinimum: 0, description: 'Budget to convert into the local currency. Left out: 1000' },
+      currency: { enum: HOMES, description: 'Currency of the budget. Left out: INR' }
+    },
+    required: ['place'],
+    additionalProperties: false
+  }
 }
 
 let agent
-async function askPlace(question) {
+async function askPlace(wanted) {
   agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   const events = []
-  await agent.ask({ question: String(question ?? '') }, (event) => events.push(event))
+  const { place, jobs, amount, currency } = wanted && typeof wanted === 'object' ? wanted : {}
+  await agent.ask({ place, jobs, amount, currency }, (event) => events.push(event))
   const stopped = events.find((event) => event.type === 'stopped')
   if (stopped) return { text: stopped.why, failed: true }
   const lines = events.flatMap((event) => {
     if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [${event.name}, ${event.ms} ms]`]
     if (event.type === 'fail' || event.type === 'skip') return [`${event.type === 'fail' ? 'Tried' : 'Skipped'} ${event.service}: ${event.why}`]
-    if (event.type === 'nobody') return [`Unanswered (${event.job}): ${event.why}`]
+    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}`]
     return []
   })
-  return { text: lines.join('\n'), failed: !events.some((event) => event.type === 'answer' && event.job !== 'place') }
+  const useful = events.some((event) => (event.type === 'answer' && event.job !== 'place') || event.calm)
+  return { text: lines.join('\n'), failed: !useful }
 }
 
+const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']
+
 async function handle({ id, method, params }) {
-  if (method === 'initialize') return { protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
+  if (method === 'initialize') return { protocolVersion: SPEAKS.includes(params?.protocolVersion) ? params.protocolVersion : SPEAKS[0], capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
   if (method === 'tools/list') return { tools: [TOOL] }
   if (method === 'ping') return {}
   if (method === 'tools/call') {
     if (params?.name !== TOOL.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
-    const made = await askPlace(params.arguments?.question).catch((error) => ({ text: `Ducksellite could not run: ${error.message}`, failed: true }))
+    const made = await askPlace(params.arguments).catch((error) => ({ text: `Ducksellite could not run: ${error.message}`, failed: true }))
     return { content: [{ type: 'text', text: made.text }], isError: made.failed }
   }
   if (id === undefined) return undefined
@@ -41,6 +57,8 @@ async function handle({ id, method, params }) {
 
 async function answer(message) {
   if (!message || typeof message !== 'object' || typeof message.method !== 'string') return send({ id: message?.id ?? null, error: { code: -32600, message: 'Not a JSON-RPC request' } })
+  // A call that wants no reply is not run: nobody would read what it spent.
+  if (message.id === undefined && message.method === 'tools/call') return
   try {
     const result = await handle(message)
     if (message.id !== undefined && result !== undefined) send({ id: message.id, result })
@@ -58,5 +76,6 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   } catch {
     return send({ id: null, error: { code: -32700, message: 'Send one JSON-RPC message per line' } })
   }
+  if (Array.isArray(message) && !message.length) return answer(null)
   for (const one of Array.isArray(message) ? message : [message]) await answer(one)
 })

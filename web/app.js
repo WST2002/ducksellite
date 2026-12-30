@@ -1,6 +1,8 @@
 import * as THREE from './vendor/three.module.min.js'
 
-const IDEAS = ['What is 50,000 worth in Tokyo, and will it rain?', 'Tell me about Reykjavik and its weather', 'Companies and research in Zurich', 'Open source and weather in Nairobi']
+const IDEAS = ['Tokyo', 'Reykjavik', 'Nairobi', 'Zurich']
+const HOMES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD']
+const FIRST = ['weather', 'money', 'about']
 // One duck per job. The services behind each job are found through Produck when a question comes in.
 const CREW = [['place', 'Location'], ['weather', 'Weather'], ['money', 'Money'], ['about', 'About'], ['companies', 'Companies'], ['research', 'Research'], ['code', 'Open source']]
 const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b, skip: 0x6f7896 }
@@ -127,7 +129,7 @@ function launch(services) {
     ducks.set(id, { id, label, duck, tag, radius: 2.05, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
     mark(id, 'idle')
   })
-  $('count').textContent = `${CREW.length} ducks, one per job · ${services.length} services behind them`
+  $('count').textContent = `${CREW.length} ducks, one per job · each service picked live through Produck`
 }
 
 function mark(id, state, doing) {
@@ -212,7 +214,7 @@ const names = new Map()
 const nameOf = (id) => names.get(id) ?? id
 const labels = {}
 const grounded = new Map()
-let asked = ''
+let asked = null
 let busy = false
 
 function card(label, text, via, none) {
@@ -225,6 +227,7 @@ function card(label, text, via, none) {
     const ground = make('button', `Ground ${via.name} and ask again`, 'ground')
     ground.type = 'button'
     ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
+    ground.disabled = busy
     article.append(small, ground)
   }
   $('answers').append(article)
@@ -233,39 +236,52 @@ function card(label, text, via, none) {
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 
 const SHOW = {
-  found: (e) => { labels[e.job] = e.label; mark(e.job, 'found', 'asking Produck'); say(`${e.label}: Produck suggests ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: Produck suggests ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
-  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); if (e.job !== 'place') card(e.label, e.text, e); say(`${e.label} answered by ${e.name}`, 'answer') },
+  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e); say(`${e.label} answered by ${e.name}`, 'answer') },
   nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
-  done: (e) => { $('tally').textContent = `${e.requests} requests through Produck` }
+  done: (e) => { finished = true; $('tally').textContent = `${e.requests} requests through Produck` }
 }
 
-// One question at a time: a second one waits until the first has finished streaming.
-async function ask(question, keepGrounded = false) {
+const settle = () => { for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle') }
+const lock = (on) => {
+  busy = on
+  document.body.classList.toggle('busy', on)
+  for (const control of document.querySelectorAll('main button, main input, main select')) control.disabled = on
+}
+let finished = false
+
+// One question at a time: the form is locked until the answer has finished streaming.
+async function ask(wanted, keepGrounded = false) {
   if (busy) return
-  busy = true
+  lock(true)
+  finished = false
   if (!keepGrounded) grounded.clear()
-  asked = question
+  asked = wanted
   reset()
   $('answers').replaceChildren()
   $('log').replaceChildren()
   $('tally').textContent = 'working…'
-  document.body.classList.add('busy')
   if (grounded.size) {
     const row = make('p', `Grounded for this question: ${[...grounded.values()].join(', ')}. `, 'grounded')
     const free = make('button', 'Release all')
     free.type = 'button'
+    free.disabled = true
     free.addEventListener('click', () => ask(asked))
     row.append(free)
     $('answers').append(row)
   }
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, grounded: [...grounded.keys()] }) })
-    if (!response.ok) return card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...wanted, grounded: [...grounded.keys()] }) })
+    if (!response.ok) {
+      finished = true
+      card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
+      return
+    }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
     let rest = ''
     for (;;) {
@@ -275,20 +291,33 @@ async function ask(question, keepGrounded = false) {
       rest = lines.pop()
       for (const line of lines.filter(Boolean)) { const event = JSON.parse(line); SHOW[event.type]?.(event) }
     }
+    if (!finished) throw new Error('ended early')
   } catch {
-    card('Not sent', 'The connection dropped. Try again.', null, true)
+    settle()
+    card('Stopped early', 'The connection dropped before every duck was back. Send them again.', null, true)
   } finally {
-    busy = false
-    document.body.classList.remove('busy')
+    lock(false)
     if ($('tally').textContent === 'working…') $('tally').textContent = ''
   }
 }
 
-$('ask').addEventListener('submit', (event) => { event.preventDefault(); const question = $('question').value.trim(); if (question) ask(question) })
+const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
+const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), amount: Number($('amount').value) || undefined, currency: $('currency').value })
+const purse = () => { $('purse').hidden = !chosen().includes('money') }
+
+for (const [id, label] of CREW.slice(1)) {
+  const button = make('button', label)
+  Object.assign(button, { type: 'button', value: id })
+  button.setAttribute('aria-pressed', String(FIRST.includes(id)))
+  button.addEventListener('click', () => { button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true')); purse() })
+  $('jobs').append(button)
+}
+for (const code of HOMES) $('currency').append(Object.assign(make('option', code), { value: code }))
+$('ask').addEventListener('submit', (event) => { event.preventDefault(); if ($('place').value.trim()) ask(wantedNow()) })
 for (const idea of IDEAS) {
   const chip = make('button', idea)
   chip.type = 'button'
-  chip.addEventListener('click', () => { $('question').value = idea; ask(idea) })
+  chip.addEventListener('click', () => { $('place').value = idea; ask(wantedNow()) })
   $('ideas').append(chip)
 }
 
