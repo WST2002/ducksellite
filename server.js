@@ -4,6 +4,13 @@ import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ask from './api/ask.js'
 
+// Reads the key from the .env file next to this file, unless the key is already set.
+try {
+  if (!process.env.PRODUCK_API_KEY) process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url)))
+} catch {
+  // No .env file: the missing key is reported where it is needed.
+}
+
 const WEB = resolve(fileURLToPath(new URL('.', import.meta.url)), 'web')
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml' }
 

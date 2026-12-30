@@ -65,14 +65,14 @@ test('odd field types do not crash the agent', async () => {
   assert.equal((await lines(response)).at(-1).type, 'done')
 })
 
-test('one visitor is slowed after eight questions a minute, another is not', async () => {
+test('one visitor is slowed after twelve questions a minute, another is not', async () => {
   const statuses = []
-  for (let turn = 0; turn < 10; turn += 1) {
+  for (let turn = 0; turn < 14; turn += 1) {
     const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.9.9.9' })
     statuses.push(response.status)
     await response.text()
   }
-  assert.deepEqual(statuses.slice(8), [429, 429])
+  assert.deepEqual(statuses, [...Array(12).fill(200), 429, 429])
   assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.9.9.8' })).status, 200)
 })
 

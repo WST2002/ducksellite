@@ -175,7 +175,7 @@ test('numbers are shown the way a person reads them', () => {
   const fx = (row) => PILOTS[FX].read([{ base: 'USD', quote: 'JPY', ...row }], facts)
   assert.equal(fx({ rate: 1e-320 }), null)
   assert.equal(fx({ rate: 150, date: '9999-99-99' }).note, null)
-  assert.equal(fx({ rate: 150, date: '2026-12-30' }).note, 'Rate of 2026-12-30')
+  assert.equal(fx({ rate: 150, date: '2026-12-30' }).note, 'Rate on 2026-12-30')
 })
 
 test('lists stay short, agree with their count and carry no hidden characters', () => {
@@ -208,7 +208,7 @@ test('the MCP tool does not call a correct reply an error, and does not run a ca
     const made = replies.find((reply) => reply.id === 1).result
     assert.equal(made.isError, false)
     assert.match(made.content[0].text, /Location: Somewhere, Land/)
-    assert.match(made.content[0].text, /Money: It uses INR, the same currency you chose/)
+    assert.match(made.content[0].text, /Money: Somewhere uses INR, the currency you chose/)
     assert.equal(replies.filter((reply) => reply.error?.code === -32600).length, 1)
     assert.equal(land.seen.filter((hit) => hit.tool === 'search').length, 1)
   } finally {
@@ -371,7 +371,7 @@ test('the page server gives only its own files, by GET, and says why it cannot s
     assert.equal(home.status, 200)
     assert.match(home.headers.get('content-type'), /text\/html/)
     assert.equal(home.headers.get('x-content-type-options'), 'nosniff')
-    for (const path of ['/..%2f..%2fpackage.json', '/%2e%2e/server.js', '/../.env', '/nothing.js', '/data']) assert.ok([403, 404].includes((await fetch(at + path)).status), path)
+    for (const path of ['/..%2fpackage.json', '/..%2fLICENSE', '/..%2f.gitignore', '/..%2f..%2fpackage.json', '/%2e%2e/server.js', '/../.env', '/nothing.js', '/data']) assert.ok([403, 404].includes((await fetch(at + path)).status), path)
     assert.equal((await fetch(at, { method: 'POST' })).status, 405)
     assert.equal((await fetch(`${at}/api/askX`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 405)
     assert.equal((await fetch(`${at}/api/ask?x=1`)).status, 405)
@@ -396,4 +396,117 @@ test('the MCP tool refuses fields it does not know and values that are not valid
   assert.match(text(5), /Unknown field: question/)
   assert.match(text(6), /Name a place/)
   assert.match(text(7), /Name a place/)
+})
+
+test('the search code really runs inside the router and asks it the way the router expects', async () => {
+  const land = await world({ search: () => [{ id: 'open-meteo', name: 'Open-Meteo Forecast', routes: [{ id: SKY }, { id: 'open-meteo:get:/v1/archive' }] }, { id: 'broken', name: 'Broken', unread: true, routes: [] }] })
+  try {
+    const listed = await new Produck({ key: 'k', base: land.base }).discover('weather forecast for a latitude and longitude')
+    assert.deepEqual(listed, [{ id: 'open-meteo', name: 'Open-Meteo Forecast', unread: false, routes: [{ id: SKY }, { id: 'open-meteo:get:/v1/archive' }] }, { id: 'broken', name: 'Broken', unread: true, routes: [] }])
+    const made = await new Produck({ key: 'k', base: land.base }).call('x:get:/y/{id}', { path: { id: '7' }, query: { q: 'a' }, body: { b: 1 } })
+    assert.equal(made.status, 404)
+    assert.deepEqual(Object.keys(land.seen.at(-1)).sort(), ['body', 'code', 'path_params', 'query', 'route_id', 'tool'])
+  } finally {
+    await land.close()
+  }
+})
+
+test('a search that failed is asked again at once, and a good list only after ten minutes', async () => {
+  let down = true
+  let clock = 1_000_000
+  const land = await world({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : down ? 'DOWN' : [service('open-meteo', SKY)]), routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { body: { current: { temperature_2m: 9 } } } } })
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }), now: () => clock })
+    const ask = async () => { const events = []; await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event)); return events }
+    assert.equal((await ask()).find((event) => event.type === 'nobody').why, 'Produck search failed')
+    down = false
+    assert.equal((await ask()).filter((event) => event.type === 'answer' && event.job === 'weather').length, 1)
+    const searches = () => land.seen.filter((hit) => hit.tool === 'search').length
+    const first = searches()
+    clock += 9 * 60 * 1000
+    await ask()
+    assert.equal(searches(), first)
+    clock += 2 * 60 * 1000
+    await ask()
+    assert.equal(searches(), first + 2)
+  } finally {
+    await land.close()
+  }
+})
+
+test('a question has one deadline: what is not back by then is said to have run out of time', async () => {
+  let clock = 0
+  const setup = SETUP()
+  setup.routes[GEO] = () => { clock += 50_000; return { body: spotIn('JP') } }
+  const land = await world(setup)
+  try {
+    const events = []
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base }), now: () => clock }).ask({ place: 'Tokyo', jobs: ['weather', 'money'] }, (event) => events.push(event))
+    assert.deepEqual(events.filter((event) => event.type === 'nobody').map((event) => event.why), ['Ran out of time', 'Ran out of time'])
+    assert.equal(land.seen.filter((hit) => hit.tool === 'execute').length, 1)
+    assert.equal(events.at(-1).type, 'done')
+  } finally {
+    await land.close()
+  }
+})
+
+test('the count of calls is every request that was sent, and a failure card says who was tried and why', async () => {
+  let turn = 0
+  const TWELVE = 'twelve-data:get:/exchange_rate'
+  const setup = { search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('twelve-data', TWELVE), service('frankfurter', FX)]), routes: { [GEO]: { body: spotIn('JP') }, [TWELVE]: { refused: 'out_of_credits' }, [FX]: () => ({ status: (turn += 1) && 429, body: {} }) } }
+  const land = await world(setup)
+  try {
+    const events = []
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base, waitMs: 5 }) }).ask({ place: 'Tokyo', jobs: ['money'] }, (event) => events.push(event))
+    assert.deepEqual(events.find((event) => event.type === 'nobody').tried, ['twelve-data: out of credits', 'frankfurter: too busy right now'])
+    assert.equal(turn, 2)
+    assert.equal(events.at(-1).requests, land.seen.length)
+    assert.equal(events.at(-1).requests, 6)
+  } finally {
+    await land.close()
+  }
+})
+
+test('an execute is never sent twice when the router broke after taking it, a search is', async () => {
+  for (const [tool, sends] of [['execute', 1], ['search', 2]]) {
+    const broken = await raw((response) => response.writeHead(502).end('bad gateway'))
+    if (tool === 'execute') assert.equal((await broken.produck.call('a:get:/b')).ok, false)
+    else await assert.rejects(broken.produck.discover('x'))
+    assert.equal(broken.hits.length, sends, tool)
+    await broken.close()
+  }
+  const busy = await raw((response) => response.writeHead(429).end())
+  await busy.produck.call('a:get:/b')
+  assert.equal(busy.hits.length, 2)
+  await busy.close()
+})
+
+test('every bound of every check holds at its edge', () => {
+  const place = (latitude, longitude) => PILOTS[GEO].read({ results: [{ name: 'X', country: 'Y', country_code: 'JP', latitude, longitude }] })
+  for (const [lat, lon, ok] of [[90, 180, true], [-90, -180, true], [90.1, 0, false], [0, 180.1, false], [-90.1, 0, false], [0, -180.1, false]]) assert.equal(Boolean(place(lat, lon)), ok, `${lat},${lon}`)
+  assert.equal(PILOTS[GEO].read({ results: [{ name: 'X', admin1: 'X', country: 'X', latitude: 1, longitude: 1 }] }).text, 'X')
+  const sky = (now) => PILOTS[SKY].read({ current: { temperature_2m: now } })
+  for (const [now, ok] of [[65, true], [-95, true], [65.1, false], [-95.1, false]]) assert.equal(Boolean(sky(now)), ok, String(now))
+  const tips = (max, min, rain) => PILOTS[SKY].read({ current: { temperature_2m: (max + min) / 2 }, daily: { temperature_2m_max: [max, max + 1], temperature_2m_min: [min, min + 1], precipitation_probability_max: [rain] } }).note
+  assert.equal(tips(20, 10, 49), 'Tomorrow 11° to 21°')
+  assert.equal(tips(20, 9.9, 50), 'Tomorrow 10.9° to 21° · Tip: carry an umbrella, pack a warm jacket')
+  assert.equal(tips(30.1, 25, 0), 'Tomorrow 26° to 31.1° · Tip: wear light clothes')
+  assert.equal(tips(30, 25, 0), 'Tomorrow 26° to 31°')
+  const facts = { home: 'USD', amount: 1, spot: { countryCode: 'JP' } }
+  const rate = (value) => Boolean(PILOTS[FX].read([{ base: 'USD', quote: 'JPY', rate: value }], facts))
+  for (const [value, ok] of [[1e-7, true], [9e-8, false], [1e7, true], [1.1e7, false], [0, false], ['150', false]]) assert.equal(rate(value), ok, String(value))
+  for (const route of ['gleif:get:/lei-records', 'openalex:get:/works', 'github:get:/search/repositories']) for (const junk of [{}, null, [], 'x', { meta: {} }, { total_count: '5' }, { meta: { count: -1 } }]) assert.equal(PILOTS[route].read(junk), null, `${route} ${JSON.stringify(junk)}`)
+  assert.equal(PILOTS['openalex:get:/works'].read({ meta: { count: 3 }, results: [{ title: `${'word '.repeat(30)}end` }] }).text.endsWith('…'), true)
+})
+
+test('each job asks Produck for its own goal and flies its own route', async () => {
+  const { JOBS, FIND_PLACE } = await import('../lib/jobs.js')
+  const all = [FIND_PLACE, ...JOBS]
+  assert.equal(new Set(all.map((job) => job.goal)).size, 7)
+  for (const job of all) for (const route of job.routes) assert.ok(Object.hasOwn(PILOTS, route), route)
+  assert.deepEqual(Object.keys(PILOTS).sort(), all.flatMap((job) => job.routes).sort())
+  const asked = []
+  const { of } = await run({ search: (goal) => { asked.push(goal); return [] } }, { place: 'Tokyo', jobs: ['weather'] })
+  assert.deepEqual(asked, [FIND_PLACE.goal])
+  assert.equal(of('nobody', 'place')[0].why, 'No service could find that place')
 })

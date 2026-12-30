@@ -39,24 +39,43 @@ test('another site, or a body that is not sent as JSON, is refused before anythi
   assert.equal((await post(ask, { origin: 'https://evil.example', 'x-forwarded-for': '10.3.3.3' })).status, 403)
   assert.equal((await post(ask, { origin: 'null', 'x-forwarded-for': '10.3.3.3' })).status, 403)
   assert.equal((await post(ask, { 'content-type': 'text/plain', 'x-forwarded-for': '10.3.3.3' })).status, 415)
-  assert.equal((await post(ask, { origin: new URL(url).origin, 'x-forwarded-for': '10.3.3.3' })).status, 200)
-  assert.equal(land.seen.length, before + 1)
+  assert.equal(land.seen.length, before)
+  const own = await post(ask, { origin: new URL(url).origin, 'x-forwarded-for': '10.3.3.3' })
+  assert.equal(own.status, 200)
+  await own.text()
+  assert.ok(land.seen.length > before)
 })
 
 test('a place padded with hidden characters or spaces is counted like any other', async () => {
   const padded = [`Tokyo${'\u200b'.repeat(61)}`, `To${' '.repeat(70)}kyo`]
   let slowed = 0
-  for (let turn = 0; turn < 12; turn += 1) {
+  for (let turn = 0; turn < 16; turn += 1) {
     const response = await post(JSON.stringify({ place: padded[turn % 2], jobs: ['weather'] }), { 'x-forwarded-for': '10.4.4.4' })
     slowed += response.status === 429
     await response.text()
   }
-  assert.ok(slowed >= 4, String(slowed))
+  assert.equal(slowed, 4)
 })
 
 test('an address the caller wrote in front of the real one is not believed', async () => {
   const ask = JSON.stringify({ place: 'Tokyo', jobs: ['weather'] })
-  for (let turn = 0; turn < 8; turn += 1) assert.equal((await post(ask, { 'x-forwarded-for': `203.0.113.${turn}, 10.5.5.5` })).status, 200)
+  for (let turn = 0; turn < 12; turn += 1) assert.equal((await post(ask, { 'x-forwarded-for': `203.0.113.${turn}, 10.5.5.5` })).status, 200)
   assert.equal((await post(ask, { 'x-forwarded-for': '203.0.113.99, 10.5.5.5' })).status, 429)
   assert.equal((await post(ask, { 'x-forwarded-for': '10.5.5.5, 10.6.6.6' })).status, 200)
+})
+
+test('taking a service away works over the web address too', async () => {
+  const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'], grounded: ['open-meteo'] }), { 'x-forwarded-for': '10.2.2.2' })
+  const events = await lines(response)
+  assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'weather').length, 0)
+  const nobody = events.find((event) => event.type === 'nobody' && event.job === 'weather')
+  assert.deepEqual(nobody.tried, ['open-meteo: taken away by you'])
+})
+
+test('a question that is refused before Produck does not use up the quota', async () => {
+  for (let turn = 0; turn < 20; turn += 1) {
+    const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['nonsense'] }), { 'x-forwarded-for': '10.8.8.8' })
+    assert.equal((await lines(response))[0].type, 'stopped')
+  }
+  assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.8.8.8' })).status, 200)
 })

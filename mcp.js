@@ -3,7 +3,15 @@
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
 import { HOMES, JOBS } from './lib/jobs.js'
+import { fileURLToPath } from 'node:url'
 import { Produck } from './lib/produck.js'
+
+// Reads the key from the .env file next to this file, unless the key is already set.
+try {
+  if (!process.env.PRODUCK_API_KEY) process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url)))
+} catch {
+  // No .env file: the missing key is reported where it is needed.
+}
 
 const TOOL = {
   name: 'ask_place',

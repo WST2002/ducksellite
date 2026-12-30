@@ -1,18 +1,22 @@
-import { Agent } from '../lib/agent.js'
-import { placeOf } from '../lib/jobs.js'
+import { Agent, problemWith } from '../lib/agent.js'
 import { Produck } from '../lib/produck.js'
 
-const PER_MINUTE = 8
+const PER_MINUTE = 12
+const EVERYONE_PER_DAY = Number(process.env.ASKS_PER_DAY ?? 3000)
 const EVERYONE_PER_MINUTE = Number(process.env.ASKS_PER_MINUTE ?? 60)
 const hits = new Map()
 let everyone = []
+let today = { day: '', asked: 0 }
 let agent
 
-// Counts only questions that will reach Produck. The shared cap holds even when a caller keeps changing address.
+// Counts only questions that will reach Produck. The shared caps hold even when a caller keeps changing address.
 function allowed(who, now = Date.now()) {
   const recent = (hits.get(who) ?? []).filter((at) => now - at < 60000)
   everyone = everyone.filter((at) => now - at < 60000)
-  if (recent.length >= PER_MINUTE || everyone.length >= EVERYONE_PER_MINUTE) return false
+  const day = new Date(now).toISOString().slice(0, 10)
+  if (today.day !== day) today = { day, asked: 0 }
+  if (recent.length >= PER_MINUTE || everyone.length >= EVERYONE_PER_MINUTE || today.asked >= EVERYONE_PER_DAY) return false
+  today.asked += 1
   everyone.push(now)
   hits.set(who, [...recent, now])
   if (hits.size > 5000) hits.clear()
@@ -39,8 +43,6 @@ async function bodyOf(request) {
 }
 
 // The same reading of the place as the agent's, so what is not counted here is never flown there.
-const reaches = ({ place }) => placeOf(place) && [...placeOf(place)].length <= 60
-
 // Only this page may ask. JSON as the content type makes a browser check first before another site can send.
 function foreign(request) {
   const origin = request.headers.origin
@@ -63,7 +65,7 @@ export default async function ask(request, response) {
   } catch {
     return refuse(400, 'Send JSON like {"place":"Tokyo","jobs":["weather"]}')
   }
-  if (reaches(input) && !allowed(caller(request))) return refuse(429, 'Too many questions, try again in a minute')
+  if (!problemWith(input) && !allowed(caller(request))) return refuse(429, 'Too many questions, try again in a minute')
   try {
     agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   } catch {

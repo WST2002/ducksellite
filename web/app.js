@@ -129,6 +129,7 @@ function launch() {
     mark(id, 'idle')
   })
   $('count').textContent = `${CREW.length} ducks, one per job · each service found through Produck`
+  $('count').title = `Produck is a router that lets an agent find and call many services with one key`
 }
 
 function mark(id, state, doing) {
@@ -215,9 +216,11 @@ const grounded = new Map()
 let asked = null
 let busy = false
 
-function card(label, text, via, none, fixed) {
+function card(label, text, via, none, fixed, tried = []) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
+  if (tried.length) article.append(make('p', `Tried ${tried.join(' · ')}`, 'note'))
+  article.dataset.order = String(ORDER.indexOf(label))
   if (via) {
     const small = make('small', 'Answered by ')
     small.append(make('b', via.name), ` · ${(via.ms / 1000).toFixed(1)} s`)
@@ -232,20 +235,23 @@ function card(label, text, via, none, fixed) {
       article.append(ground)
     }
   }
-  $('answers').append(article)
-  if (innerWidth < 760 && $('answers').childElementCount === 1) article.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+  // Cards keep the order of the ducks, whichever answer lands first.
+  const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
+  $('answers').insertBefore(article, later ?? null)
 }
 
+const ORDER = ['Not sent', 'Stopped early', ...CREW.map(([, label]) => label)]
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 
 const SHOW = {
+  look: (e) => mark(e.job, 'found', 'asking Produck'),
   found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: Produck lists ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
   answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place'); say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
+  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
   done: (e) => { finished = true; $('tally').textContent = `${e.requests} calls to Produck` }
 }
@@ -272,7 +278,7 @@ async function ask(wanted, keepGrounded = false) {
   $('tally').textContent = 'working…'
   if (grounded.size) {
     const row = make('p', `Asked without: ${[...grounded.values()].join(', ')}. `, 'grounded')
-    const free = make('button', 'Use them again')
+    const free = make('button', 'Ask with every service')
     free.type = 'button'
     free.disabled = true
     free.addEventListener('click', () => ask(asked))
@@ -304,13 +310,15 @@ async function ask(wanted, keepGrounded = false) {
     purse()
     if ($('tally').textContent === 'working…') $('tally').textContent = ''
     // Keyboard and screen-reader users continue from where they were, or from the answers if that control is gone.
-    if (focused?.isConnected && focused !== document.body) focused.focus()
-    else $('answers').focus()
+    if (focused?.isConnected && focused !== document.body) focused.focus({ preventScroll: true })
+    else $('answers').focus({ preventScroll: true })
+    // On a small screen the form fills the panel, so the answers are brought into view.
+    if (innerWidth < 760 || $('answers').getBoundingClientRect().top > innerHeight - 80) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   }
 }
 
 const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
-const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), amount: Number($('amount').value) || undefined, currency: $('currency').value })
+const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), ...(chosen().includes('money') ? { amount: Number($('amount').value), currency: $('currency').value } : {}) })
 const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
 const refuse = (why) => { $('answers').replaceChildren(); card('Not sent', why, null, true) }
 

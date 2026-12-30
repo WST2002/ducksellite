@@ -18,7 +18,7 @@ Name the place, tick what you need to know, and send the ducks.
 - Every card names the service that answered and how long it took. The Location card shows which place was found, so you always know what the other answers are about. The flight log shows each step.
 - Press **Try without …** on an answer to take that service away and ask again. The agent moves on through the services Produck listed, up to four per job. If none can answer, it says so plainly and shows nothing invented.
 
-The weather card also tells you what to pack. The money card converts your budget into the local currency, from the currency you choose.
+The weather card shows today and tomorrow, and adds a packing tip when the weather calls for one. The money card converts your budget into the local currency, from the currency you choose.
 
 ## How it uses Produck
 
@@ -42,8 +42,11 @@ A reply is shown only when it passes the check for its job. For example:
 - a page that only lists several meanings of a name, or one about another title, is not taken as the description of a place
 - each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
-- a service that is out of credits, not allowed, silent or broken is marked failed, with the reason in the flight log; one that says it is busy is asked once more
-- when the router itself is busy or unreachable it is asked once more; a key it does not accept is reported as such, with the name of the setting to check
+- a service that is out of credits, not allowed, silent or broken is marked failed, and the card that could not be answered says who was tried and why
+- a service or router that says it is too busy is asked once more; a search is also repeated when the router is unreachable, but a call to a service is never sent twice when the first one may have gone through
+- a key the router does not accept is reported as such, with the name of the setting to check
+- one question has 45 seconds in all; what is not back by then is shown as run out of time
+- the count under the flight log is every request that was really sent
 
 The tests attack these paths, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
@@ -53,16 +56,34 @@ npm test
 
 ## Run it
 
-You need Node.js 20.6 or newer and a Produck API key from https://agentic.tryproduck.com/quickstart
+You need Node.js 20.12 or newer and a Produck API key from https://agentic.tryproduck.com/quickstart
 
 ```bash
 git clone https://github.com/WST2002/ducksellite.git
 cd ducksellite
-echo "PRODUCK_API_KEY=your_key" > .env
+```
+
+Create a file named `.env` in that folder with one line:
+
+```
+PRODUCK_API_KEY=your_key
+```
+
+Then:
+
+```bash
 npm start
 ```
 
 Open http://localhost:4320
+
+| Setting | What it does | Default |
+|---|---|---|
+| `PORT` | Port of the page | `4320` |
+| `HOST` | Address the server listens on | `127.0.0.1` |
+| `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12) | `60` |
+| `ASKS_PER_DAY` | Questions all visitors together may ask in a day | `3000` |
+| `TRUST_PROXY` | Set to `1` behind a proxy, so visitors are told apart by the address the proxy adds | not set |
 
 There is nothing to install: the project has no dependencies besides the 3D library bundled in `web/vendor`.
 
@@ -73,12 +94,11 @@ Ducksellite is also an MCP server over stdio, so an MCP client can ask it direct
 ```json
 { "mcpServers": { "ducksellite": {
   "command": "node",
-  "args": ["--env-file=.env", "mcp.js"],
-  "cwd": "/path/to/ducksellite"
+  "args": ["/path/to/ducksellite/mcp.js"]
 } } }
 ```
 
-It gives the agent one tool, `ask_place`, with the fields `place`, `jobs`, `amount` and `currency`. The reply lists each answer with the service that gave it, every service that failed or was skipped, and any part no service could answer.
+The key is read from the same `.env` file. It gives the agent one tool, `ask_place`, with the fields `place`, `jobs`, `amount` and `currency`. The reply lists each answer with the service that gave it, every service that failed or was skipped, and any part no service could answer.
 
 ## What is inside
 

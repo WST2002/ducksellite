@@ -141,7 +141,7 @@ test('money inside the home country is skipped, not invented', async () => {
   setup.routes[GEO] = { body: { results: [{ name: 'Delhi', country: 'India', country_code: 'IN', latitude: 28.6, longitude: 77.2 }] } }
   const { of } = await ask(setup, { place: 'Delhi', jobs: ['money'] })
   assert.equal(of('answer', 'money').length, 0)
-  assert.equal(of('nobody', 'money')[0].why, 'It uses INR, the same currency you chose')
+  assert.equal(of('nobody', 'money')[0].why, 'Delhi uses INR, the currency you chose')
   assert.equal(of('try', 'money').length, 0)
 })
 
@@ -200,7 +200,7 @@ test('a grounded service is never called, and the next one answers or nobody doe
     await land.close()
   }
   assert.equal(land.seen.filter((hit) => hit.route_id === SKY).length, 0)
-  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'grounded by you')
+  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'taken away by you')
   assert.equal(events.filter((event) => event.type === 'nobody' && event.job === 'weather').length, 1)
   assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'money').length, 1)
 })

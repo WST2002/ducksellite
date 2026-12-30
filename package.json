@@ -1,19 +1,23 @@
 {
   "name": "ducksellite",
   "version": "0.1.0",
-  "description": "Ask about any place on Earth and watch your agent pick the best service for the job, live.",
+  "description": "Know a place before you go: one duck per job finds and flies the best service for it through Produck, live.",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=20.6"
+    "node": ">=20.12"
   },
   "scripts": {
-    "start": "node --env-file=.env server.js",
-    "test": "node --test",
-    "mcp": "node --env-file=.env mcp.js"
+    "start": "node server.js",
+    "test": "node --test --test-timeout=60000",
+    "mcp": "node mcp.js"
   },
   "bin": {
     "ducksellite-mcp": "mcp.js"
   },
-  "private": true
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WST2002/ducksellite.git"
+  }
 }
