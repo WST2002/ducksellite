@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="sky" aria-label="Planet Duck with one duck satellite in orbit for every job"></canvas>
+<canvas id="sky" role="img" aria-label="Planet Duck with one duck satellite in orbit for every job"></canvas>
 <div id="tags" aria-hidden="true"></div>
 <header>
   <h1><img src="icon.svg" alt="" width="34" height="34"> Ducksellite</h1>
@@ -19,15 +19,16 @@
   <form id="ask">
     <label for="question">Ask about any place on Earth</label>
     <div class="row">
-      <input id="question" name="question" maxlength="200" autocomplete="off" placeholder="What is 50,000 worth in Tokyo, and will it rain?" required>
+      <input id="question" name="question" maxlength="200" autocomplete="off" placeholder="What is 50,000 worth in Tokyo, and will it rain?" required aria-describedby="hint">
       <button id="go">Ask</button>
     </div>
     <div id="ideas" class="chips"></div>
+    <p id="hint">Amounts are read as Indian rupees unless you write $, €, £ or ¥.</p>
   </form>
   <section id="answers" aria-live="polite"></section>
   <details id="flight" open>
     <summary>Flight log <span id="tally"></span></summary>
-    <ol id="log"></ol>
+    <ol id="log" aria-live="polite"></ol>
   </details>
 </main>
 <footer>Every duck has one job. For each question it asks <a href="https://agentic.tryproduck.com" rel="noopener">Produck</a> which service can do that job, then flies the best one.</footer>

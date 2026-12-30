@@ -50,3 +50,9 @@ h1, label, summary, .row button { text-transform: uppercase; }
 #answers p.note { margin-top: 6px; color: var(--duck); font-size: 14px; }
 #answers .ground { margin-top: 8px; padding: 5px 10px; font-size: 12px; font-weight: 500; background: transparent; color: var(--dim); border: 1px solid var(--line); }
 #answers .ground:hover { color: var(--bad); border-color: var(--bad); }
+#hint { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+.busy main button { opacity: .5; pointer-events: none; }
+#answers article:not(.none) { border-left-color: var(--good); }
+#answers article.calm { border-left-color: var(--line); }
+#answers .grounded { margin: 0; font-size: 13px; color: var(--dim); }
+#answers .grounded button { padding: 3px 8px; font-size: 12px; background: transparent; color: var(--duck); border: 1px solid var(--line); }

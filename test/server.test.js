@@ -18,6 +18,7 @@ before(async () => {
   process.env.PRODUCK_API_KEY = 'secret-test-key'
   process.env.PRODUCK_MCP_URL = land.base
   process.env.ASKS_PER_MINUTE = '30'
+  process.env.TRUST_PROXY = '1'
   const { default: ask } = await import('../api/ask.js')
   site = http.createServer((request, response) => ask(request, response))
   await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
@@ -67,21 +68,34 @@ test('odd field types do not crash the agent', async () => {
 test('one visitor is slowed after eight questions a minute, another is not', async () => {
   const statuses = []
   for (let turn = 0; turn < 10; turn += 1) {
-    const response = await post(JSON.stringify({ question: 'weather' }), { 'x-forwarded-for': '10.9.9.9' })
+    const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.9.9.9' })
     statuses.push(response.status)
     await response.text()
   }
   assert.deepEqual(statuses.slice(8), [429, 429])
-  assert.equal((await post(JSON.stringify({ question: 'weather' }), { 'x-forwarded-for': '10.9.9.8' })).status, 200)
+  assert.equal((await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': '10.9.9.8' })).status, 200)
 })
 
 test('inventing a new address for every request does not get past the shared cap', async () => {
   const statuses = []
   for (let turn = 0; turn < 40; turn += 1) {
-    const response = await post(JSON.stringify({ question: 'weather' }), { 'x-forwarded-for': `172.16.${turn}.1` })
+    const response = await post(JSON.stringify({ question: 'weather in Tokyo' }), { 'x-forwarded-for': `172.16.${turn}.1` })
     statuses.push(response.status)
     await response.text()
   }
   assert.ok(statuses.includes(429))
   assert.equal(statuses.at(-1), 429)
+})
+
+test('junk and place-less requests never use up the quota of real questions', async () => {
+  for (let turn = 0; turn < 12; turn += 1) {
+    await (await post('junk', { 'x-forwarded-for': '10.7.7.7' })).text()
+    await (await post(JSON.stringify({ question: 'what is the weather' }), { 'x-forwarded-for': '10.7.7.7' })).text()
+  }
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const before = land.seen.length
+  const response = await post(JSON.stringify({ question: 'what is the weather' }), { 'x-forwarded-for': '10.7.7.7' })
+  assert.equal(response.status, 200)
+  assert.equal((await lines(response))[0].type, 'stopped')
+  assert.equal(land.seen.length, before)
 })

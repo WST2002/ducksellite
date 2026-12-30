@@ -12,14 +12,14 @@ const TOOL = {
 
 let agent
 async function askPlace(question) {
-  agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY }) })
+  agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   const events = []
   await agent.ask({ question: String(question ?? '') }, (event) => events.push(event))
   const stopped = events.find((event) => event.type === 'stopped')
   if (stopped) return { text: stopped.why, failed: true }
   const lines = events.flatMap((event) => {
     if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [${event.name}, ${event.ms} ms]`]
-    if (event.type === 'fail') return [`Tried ${event.service}: ${event.why}`]
+    if (event.type === 'fail' || event.type === 'skip') return [`${event.type === 'fail' ? 'Tried' : 'Skipped'} ${event.service}: ${event.why}`]
     if (event.type === 'nobody') return [`Unanswered (${event.job}): ${event.why}`]
     return []
   })
@@ -27,7 +27,7 @@ async function askPlace(question) {
 }
 
 async function handle({ id, method, params }) {
-  if (method === 'initialize') return { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
+  if (method === 'initialize') return { protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
   if (method === 'tools/list') return { tools: [TOOL] }
   if (method === 'ping') return {}
   if (method === 'tools/call') {
@@ -39,6 +39,16 @@ async function handle({ id, method, params }) {
   throw Object.assign(new Error(`Unknown method: ${method}`), { code: -32601 })
 }
 
+async function answer(message) {
+  if (!message || typeof message !== 'object' || typeof message.method !== 'string') return send({ id: message?.id ?? null, error: { code: -32600, message: 'Not a JSON-RPC request' } })
+  try {
+    const result = await handle(message)
+    if (message.id !== undefined && result !== undefined) send({ id: message.id, result })
+  } catch (error) {
+    if (message.id !== undefined) send({ id: message.id, error: { code: error.code ?? -32603, message: error.message } })
+  }
+}
+
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
 createInterface({ input: process.stdin }).on('line', async (line) => {
   if (!line.trim()) return
@@ -48,10 +58,5 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   } catch {
     return send({ id: null, error: { code: -32700, message: 'Send one JSON-RPC message per line' } })
   }
-  try {
-    const result = await handle(message)
-    if (message.id !== undefined && result !== undefined) send({ id: message.id, result })
-  } catch (error) {
-    if (message.id !== undefined) send({ id: message.id, error: { code: error.code ?? -32603, message: error.message } })
-  }
+  for (const one of Array.isArray(message) ? message : [message]) await answer(one)
 })

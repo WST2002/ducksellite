@@ -7,8 +7,14 @@ const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('sky'), antialias: true })
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+// Without WebGL the page still answers: the cards and the flight log do not need the 3D view.
+let renderer = null
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('sky'), antialias: true })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+} catch {
+  $('tags').hidden = true
+}
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
 scene.add(new THREE.AmbientLight(0xffffff, 0.75))
@@ -159,7 +165,8 @@ function frame(time) {
     camera.aspect = width / height
     camera.updateProjectionMatrix()
   }
-  if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * 0.05; view.lat += (aim.lat - view.lat) * 0.05 }
+  const ease = calm ? 1 : 0.05
+  if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * ease; view.lat += (aim.lat - view.lat) * ease }
   else if (!held && !calm) view.lon += 0.03
   const small = width <= 760
   camera.position.copy(onGlobe(view.lat, view.lon, view.distance * (small ? 1.75 : 1)))
@@ -182,11 +189,11 @@ function frame(time) {
   for (const { line, sat } of beams) {
     sat.duck.getWorldPosition(here)
     line.geometry.setFromPoints([here.clone(), spot])
-    line.material.opacity = 0.55 + 0.35 * Math.sin(time * 0.006)
+    line.material.opacity = calm ? 0.9 : 0.55 + 0.35 * Math.sin(time * 0.006)
   }
-  if (pin.visible) pin.scale.setScalar(1 + 0.5 * Math.sin(time * 0.006))
+  if (pin.visible && !calm) pin.scale.setScalar(1 + 0.5 * Math.sin(time * 0.006))
   renderer.render(scene, camera)
-  requestAnimationFrame(frame)
+  if (renderer) requestAnimationFrame(frame)
 }
 
 const sky = $('sky')
@@ -204,11 +211,12 @@ const make = (tag, text, className) => Object.assign(document.createElement(tag)
 const names = new Map()
 const nameOf = (id) => names.get(id) ?? id
 const labels = {}
-const grounded = new Set()
+const grounded = new Map()
 let asked = ''
+let busy = false
 
 function card(label, text, via, none) {
-  const article = make('article', '', none ? 'none' : '')
+  const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
   if (via) {
     const small = make('small', 'Answered by ')
@@ -216,7 +224,7 @@ function card(label, text, via, none) {
     if (via.note) article.append(make('p', via.note, 'note'))
     const ground = make('button', `Ground ${via.name} and ask again`, 'ground')
     ground.type = 'button'
-    ground.addEventListener('click', () => { grounded.add(via.service); ask(asked) })
+    ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
     article.append(small, ground)
   }
   $('answers').append(article)
@@ -231,21 +239,32 @@ const SHOW = {
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
   answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); if (e.job !== 'place') card(e.label, e.text, e); say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { mark(e.job, 'fail', 'no service could answer'); if (e.job !== 'place') card(labels[e.job] ?? e.job, e.why, null, true); else card('Location', 'I could not find that place. Check the spelling and try again.', null, true); say(e.why, 'nobody') },
+  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no service could answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
   done: (e) => { $('tally').textContent = `${e.requests} requests through Produck` }
 }
 
-async function ask(question) {
-  if (question !== asked) grounded.clear()
+// One question at a time: a second one waits until the first has finished streaming.
+async function ask(question, keepGrounded = false) {
+  if (busy) return
+  busy = true
+  if (!keepGrounded) grounded.clear()
   asked = question
   reset()
   $('answers').replaceChildren()
   $('log').replaceChildren()
-  $('tally').textContent = ''
-  $('go').disabled = true
+  $('tally').textContent = 'working…'
+  document.body.classList.add('busy')
+  if (grounded.size) {
+    const row = make('p', `Grounded for this question: ${[...grounded.values()].join(', ')}. `, 'grounded')
+    const free = make('button', 'Release all')
+    free.type = 'button'
+    free.addEventListener('click', () => ask(asked))
+    row.append(free)
+    $('answers').append(row)
+  }
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, grounded: [...grounded] }) })
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, grounded: [...grounded.keys()] }) })
     if (!response.ok) return card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
     let rest = ''
@@ -259,7 +278,9 @@ async function ask(question) {
   } catch {
     card('Not sent', 'The connection dropped. Try again.', null, true)
   } finally {
-    $('go').disabled = false
+    busy = false
+    document.body.classList.remove('busy')
+    if ($('tally').textContent === 'working…') $('tally').textContent = ''
   }
 }
 
@@ -271,7 +292,12 @@ for (const idea of IDEAS) {
   $('ideas').append(chip)
 }
 
-const [services, rings] = await Promise.all(['data/services.json', 'data/land.json'].map((file) => fetch(file).then((reply) => reply.json())))
-earth.material = new THREE.MeshStandardMaterial({ map: paintEarth(rings), roughness: 0.85 })
-launch(services)
-requestAnimationFrame(frame)
+try {
+  const [services, rings] = await Promise.all(['data/services.json', 'data/land.json'].map((file) => fetch(file).then((reply) => reply.json())))
+  earth.material = new THREE.MeshStandardMaterial({ map: paintEarth(rings), roughness: 0.85 })
+  launch(services)
+  if (!renderer) $('count').textContent = 'The 3D view needs WebGL. Answers still work.'
+  else requestAnimationFrame(frame)
+} catch {
+  $('count').textContent = 'The orbit could not load. Answers still work.'
+}

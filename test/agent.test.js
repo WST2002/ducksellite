@@ -150,7 +150,8 @@ test('money inside the home country is skipped, not invented', async () => {
   setup.routes[GEO] = { body: { results: [{ name: 'Delhi', country: 'India', country_code: 'IN', latitude: 28.6, longitude: 77.2 }] } }
   const { of } = await ask(setup, 'money in Delhi')
   assert.equal(of('answer', 'money').length, 0)
-  assert.equal(of('skip', 'money')[0].why, 'not needed here')
+  assert.equal(of('nobody', 'money')[0].why, 'It uses INR, the same currency you asked in')
+  assert.equal(of('try', 'money').length, 0)
 })
 
 test('a plain question gets the overview, and one bad job does not hide the others', async () => {

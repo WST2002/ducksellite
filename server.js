@@ -1,9 +1,10 @@
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import ask from './api/ask.js'
 
-const WEB = resolve('web')
+const WEB = resolve(fileURLToPath(new URL('.', import.meta.url)), 'web')
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml' }
 
 async function page(request, response) {
@@ -24,4 +25,7 @@ http
     const serve = request.url.startsWith('/api/ask') ? ask : page
     serve(request, response).catch(() => response.headersSent ? response.end() : response.writeHead(400).end())
   })
-  .listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`Ducksellite is in orbit: http://localhost:${port}`))
+  .listen(port, process.env.HOST ?? '127.0.0.1', () => {
+    console.log(`Ducksellite is in orbit: http://localhost:${port}`)
+    if (!process.env.PRODUCK_API_KEY) console.log('PRODUCK_API_KEY is missing: put it in .env, questions will not be answered until then')
+  })

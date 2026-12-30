@@ -13,12 +13,12 @@ An agent that is wired to one API works until that API is slow, down, out of cre
 Type a question such as *"Will it rain in Tokyo and what is 50,000 worth there?"*
 
 - Seven duck satellites orbit Planet Duck, **one duck per job**: Location, Weather, Money, About, Companies, Research, Open source.
-- For each job in your question, the duck asks **Produck** which services can do it. Nothing is hardcoded to a provider.
+- For each job in your question, the duck asks **Produck** which services can do it, ranked best first. Which service flies is decided by that answer at the moment you ask.
 - It flies the best service, checks that the reply really holds a usable answer, and beams it down to the place on the map.
 - Every card names the service that answered and how long it took. The flight log shows each step.
-- Press **Ground this duck and ask again** on any card to take that service away. The agent moves to the next service Produck ranked. If none can answer, it says so plainly and shows nothing invented.
+- Press **Ground … and ask again** on any card to take that service away. The agent moves on through the services Produck ranked, up to four flights per job. If none can answer, it says so plainly and shows nothing invented.
 
-The weather card also tells you what to pack, and the money card converts the amount you typed.
+The weather card also tells you what to pack. The money card converts the amount you typed: write `50k`, `5 lakh` or `$500`; an amount without a sign is read as Indian rupees.
 
 ## How it uses Produck
 
@@ -29,18 +29,20 @@ Ducksellite talks to the hosted Produck MCP router (`https://agentic.tryproduck.
 | `search` | For each job, ask who can do it, ranked best first, with their routes |
 | `execute` | Fly the chosen route with `produck.call` |
 
-One question about a city runs several real services in one go: Open-Meteo Geocoding, Open-Meteo Forecast, Frankfurter, Wikipedia, GLEIF, OpenAlex and GitHub, each one found through `search` at the moment it is needed. The list of services for a job is remembered for ten minutes, so the next question skips the search step.
+One question about a city runs several real services in one go. Ducksellite knows how to fly eight routes today (Open-Meteo Geocoding, Open-Meteo Forecast, Frankfurter, Twelve Data, Wikipedia, GLEIF, OpenAlex, GitHub); which of them flies for a job comes from `search` at the moment it is needed, and a service it cannot fly yet is skipped and named in the flight log. The list of services for a job is remembered for ten minutes, so the next question skips the search step.
 
 ## Reliability
 
 A reply is shown only when it passes the check for its job. For example:
 
-- a temperature outside the range found on Earth is refused
+- a temperature outside the range found on Earth is refused, and so is a daily low above the daily high or a chance of rain outside 0 to 100
 - coordinates outside the globe are refused
 - an exchange rate for the wrong currency pair, or zero or below, is refused
+- a disambiguation page is not taken as the description of a place
+- a malformed entry in Produck's own list costs that one service, never the whole answer
 - a service that is out of credits, not allowed, too busy, silent or broken is marked failed, with the reason in the flight log
 
-21 tests attack these paths against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+The tests attack these paths, the web endpoint and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -73,7 +75,7 @@ Ducksellite is also an MCP server, so any MCP client can ask it directly:
 } } }
 ```
 
-It gives the agent one tool, `ask_place`. The reply lists each answer with the service that gave it, and names any part no service could answer.
+It gives the agent one tool, `ask_place`. The reply lists each answer with the service that gave it, every service that failed or was skipped, and any part no service could answer.
 
 ## What is inside
 
