@@ -21,7 +21,7 @@ async function bodyOf(request) {
   }
   const parsed = JSON.parse(raw)
   if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-  return { question: String(parsed.question ?? ''), place: String(parsed.place ?? '') }
+  return { question: String(parsed.question ?? ''), place: String(parsed.place ?? ''), grounded: parsed.grounded }
 }
 
 export default async function ask(request, response) {

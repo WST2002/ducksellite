@@ -44,3 +44,6 @@ footer a { color: var(--duck); }
 @media (prefers-reduced-motion: reduce) { #answers article { animation: none; } }
 h1, label, summary, button, #answers h2, .tag, header p { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; }
 h1, label, summary, .row button { text-transform: uppercase; }
+#answers p.note { margin-top: 6px; color: var(--duck); font-size: 14px; }
+#answers .ground { margin-top: 8px; padding: 5px 10px; font-size: 12px; font-weight: 500; background: transparent; color: var(--dim); border: 1px solid var(--line); }
+#answers .ground:hover { color: var(--bad); border-color: var(--bad); }

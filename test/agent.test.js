@@ -196,3 +196,41 @@ test('a crash inside Produck execute is a failure with its reason, never an answ
   assert.equal(of('fail', 'weather')[0].why, 'sandbox exploded')
   assert.equal(of('answer', 'weather').length, 0)
 })
+
+test('a grounded service is never called, and the next one answers or nobody does', async () => {
+  const setup = goodDay()
+  const land = await world(setup)
+  const events = []
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base }) })
+    await agent.ask({ question: 'weather and money in Tokyo', grounded: ['open-meteo', 42, null] }, (event) => events.push(event))
+  } finally {
+    await land.close()
+  }
+  assert.equal(land.seen.filter((hit) => hit.route_id === SKY).length, 0)
+  assert.equal(events.find((event) => event.type === 'fail' && event.job === 'weather').why, 'grounded by you')
+  assert.equal(events.filter((event) => event.type === 'nobody' && event.job === 'weather').length, 1)
+  assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'money').length, 1)
+})
+
+test('weather gives the local time and a packing tip only from real numbers', async () => {
+  const setup = goodDay()
+  setup.routes[SKY] = { body: { current: { time: '2026-12-31T05:15', temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
+  const { of } = await ask(setup, 'weather in Tokyo')
+  assert.equal(of('answer', 'weather')[0].note, 'Local time 05:15 · Tip: carry an umbrella, pack a warm jacket')
+  assert.equal((await ask(goodDay(), 'weather in Tokyo')).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')
+})
+
+test('when the first money service is out of credits the second one answers with the same pair', async () => {
+  const setup = goodDay()
+  const TWELVE = 'twelve-data:get:/exchange_rate'
+  setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('twelve-data', TWELVE), service('frankfurter', FX)])
+  setup.routes[TWELVE] = { refused: 'out_of_credits' }
+  const first = await ask(setup, 'money in Tokyo')
+  assert.equal(first.of('fail', 'money')[0].why, 'out of credits')
+  assert.equal(first.of('answer', 'money')[0].service, 'frankfurter')
+  setup.routes[TWELVE] = { body: { symbol: 'USD/JPY', rate: 150 } }
+  assert.equal((await ask(setup, 'money in Tokyo')).of('answer', 'money')[0].service, 'frankfurter')
+  setup.routes[TWELVE] = { body: { symbol: 'INR/JPY', rate: 1.7 } }
+  assert.equal((await ask(setup, '100 in Tokyo')).of('answer', 'money')[0].text, '100 INR = 170 JPY')
+})

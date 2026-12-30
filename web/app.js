@@ -198,6 +198,8 @@ sky.addEventListener('wheel', (event) => { view.distance = Math.max(4.2, Math.mi
 const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' })
 const nameOf = (id) => ducks.get(id)?.name ?? id
 const labels = {}
+const grounded = new Set()
+let asked = ''
 
 function card(label, text, via, none) {
   const article = make('article', '', none ? 'none' : '')
@@ -205,7 +207,11 @@ function card(label, text, via, none) {
   if (via) {
     const small = make('small', 'Answered by ')
     small.append(make('b', via.name), ` · ${(via.ms / 1000).toFixed(1)} s`)
-    article.append(small)
+    if (via.note) article.append(make('p', via.note, 'note'))
+    const ground = make('button', `Ground ${via.name} and ask again`, 'ground')
+    ground.type = 'button'
+    ground.addEventListener('click', () => { grounded.add(via.service); ask(asked) })
+    article.append(small, ground)
   }
   $('answers').append(article)
 }
@@ -225,13 +231,15 @@ const SHOW = {
 }
 
 async function ask(question) {
+  if (question !== asked) grounded.clear()
+  asked = question
   reset()
   $('answers').replaceChildren()
   $('log').replaceChildren()
   $('tally').textContent = ''
   $('go').disabled = true
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) })
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, grounded: [...grounded] }) })
     if (!response.ok) return card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
     let rest = ''
