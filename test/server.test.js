@@ -50,7 +50,7 @@ test('markup in a place name comes back only as plain JSON text', async () => {
 })
 
 test('broken, wrong and oversized requests are refused with a reason', async () => {
-  for (const [body, status] of [['nonsense', 400], ['null', 400], ['[]', 200], ['"text"', 400], [JSON.stringify({ place: 'x'.repeat(5000) }), 400]]) {
+  for (const [body, status] of [['nonsense', 400], ['null', 400], ['[]', 400], ['"text"', 400], [JSON.stringify({ place: 'x'.repeat(5000) }), 400]]) {
     const response = await post(body, { 'x-forwarded-for': `10.1.0.${status}` })
     assert.equal(response.status, status, body.slice(0, 20))
     if (status === 400) assert.ok((await response.json()).error)
@@ -61,8 +61,8 @@ test('broken, wrong and oversized requests are refused with a reason', async () 
 
 test('odd field types do not crash the agent', async () => {
   const response = await post(JSON.stringify({ place: ['Tokyo'], jobs: 'weather', amount: 'many', currency: { a: 1 }, grounded: 'open-meteo' }), { 'x-forwarded-for': '10.0.0.3' })
-  assert.equal(response.status, 200)
-  assert.equal((await lines(response)).at(-1).type, 'done')
+  assert.equal(response.status, 400)
+  assert.match((await response.json()).error, /Name a place/)
 })
 
 test('one visitor is slowed after twelve questions a minute, another is not', async () => {
@@ -95,8 +95,8 @@ test('junk and place-less requests never use up the quota of real questions', as
   await new Promise((resolve) => setTimeout(resolve, 10))
   const before = land.seen.length
   const response = await post(JSON.stringify({ jobs: ['weather'] }), { 'x-forwarded-for': '10.7.7.7' })
-  assert.equal(response.status, 200)
-  assert.equal((await lines(response))[0].type, 'stopped')
+  assert.equal(response.status, 400)
+  assert.match((await response.json()).error, /Name a place/)
   assert.equal(land.seen.length, before)
 })
 

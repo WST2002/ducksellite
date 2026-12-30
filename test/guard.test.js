@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { Agent, problemWith } from '../lib/agent.js'
 import { loadEnv } from '../lib/env.js'
-import { BUSY, Limiter, SPENT } from '../lib/limit.js'
+import { BUSY, Limiter, SPENT, YOURS } from '../lib/limit.js'
 import { PILOTS } from '../lib/pilots.js'
 import { Produck } from '../lib/produck.js'
 import { world } from '../support/world.js'
@@ -71,6 +71,24 @@ test('a refused question is not counted against the day', () => {
   for (let i = 0; i < 5; i += 1) assert.equal(limiter.refusal('a', DAY + 1 + i), BUSY)
   assert.equal(limiter.refusal('b', DAY + 9), null)
   assert.equal(limiter.refusal('c', DAY + 10), SPENT)
+})
+
+test('one caller cannot use up the day for everyone', () => {
+  const limiter = new Limiter({ perCaller: 99, perCallerDay: 3, perMinute: '99', perDay: '10' })
+  for (let i = 0; i < 3; i += 1) assert.equal(limiter.refusal('greedy', DAY + i), null)
+  assert.equal(limiter.refusal('greedy', DAY + 5), YOURS)
+  assert.equal(limiter.refusal('other', DAY + 6), null)
+  assert.equal(limiter.refusal('greedy', DAY + 14 * 3600000 + 1), null)
+})
+
+test('the card offers to leave a service out only when another one could take over', async () => {
+  const setup = (list) => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : list), routes: { [GEO]: { body: spot }, [SKY]: { body: { current: { temperature_2m: 9 } } } } })
+  const spare = async (list, grounded = []) => (await run(setup(list), { place: 'Tokyo', jobs: ['weather'], grounded })).of('answer', 'weather')[0].spare
+  assert.equal(await spare([service('one', SKY)]), false)
+  assert.equal(await spare([service('one', SKY), service('other')]), false)
+  assert.equal(await spare([service('one', SKY), service('two', SKY)]), true)
+  assert.equal(await spare([service('one', SKY), service('two', SKY)], ['two']), false)
+  assert.equal(await spare([service('one', SKY), service('two', SKY)], ['one']), false)
 })
 
 test('a mistyped cap falls back to the default instead of opening or closing the door', () => {

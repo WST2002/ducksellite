@@ -171,11 +171,11 @@ function frame(time) {
   const ease = calm ? 1 : 0.05
   if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * ease; view.lat += (aim.lat - view.lat) * ease }
   else if (!held && !calm) view.lon += 0.03
-  const small = width <= 760
+  const small = width <= 900
   camera.position.copy(onGlobe(view.lat, view.lon, view.distance * (small ? 1.75 : 1)))
   face.rotation.y = Math.atan2(camera.position.x, camera.position.z)
   camera.lookAt(0, small ? -2.3 : 0.3, 0)
-  if (width > 760) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
+  if (width > 900) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
   else camera.clearViewOffset()
   for (const sat of ducks.values()) {
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
@@ -216,10 +216,11 @@ const grounded = new Map()
 let asked = null
 let busy = false
 
-function card(label, text, via, none, fixed, tried = []) {
+function card(label, text, via, none, fixed, tried = [], left = []) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
   if (tried.length) article.append(make('p', `Tried ${tried.join(' · ')}`, 'note'))
+  if (left.length) article.append(make('p', `Left out by you: ${left.join(', ')}`, 'note'))
   article.dataset.order = String(ORDER.indexOf(label))
   if (via) {
     const small = make('small', 'Answered by ')
@@ -250,8 +251,8 @@ const SHOW = {
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)}…`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
-  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place'); say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
+  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place' || !e.spare); say(`${e.label} answered by ${e.name}`, 'answer') },
+  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? [], e.left ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
   done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
 }

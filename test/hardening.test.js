@@ -41,9 +41,9 @@ test('money never shows a zero, an endless or a mislabelled amount', async () =>
   assert.equal((await run(setup([{ base: 'INR', quote: 'KWD', rate: 1e300 }]), { place: 'Kuwait', jobs: ['money'], amount: 100000000000 })).of('answer', 'money').length, 0)
   assert.equal((await run(setup([{ base: 'USD', quote: 'KWD', rate: 0.3 }]), { place: 'Kuwait', jobs: ['money'], amount: 500, currency: 'USD' })).of('answer', 'money')[0].text, '500 USD = 150 KWD')
   const unknown = await run(setup([], 'AF'), { place: 'Kabul', jobs: ['money'] })
-  assert.equal(unknown.of('nobody', 'money')[0].why, 'I do not know which currency is used there')
+  assert.equal(unknown.of('nobody', 'money')[0].why, 'The currency used there is not known')
   const long = await run(setup([], 'CHN'), { place: 'Somewhere', jobs: ['money'] })
-  assert.equal(long.of('nobody', 'money')[0].why, 'I do not know which currency is used there')
+  assert.equal(long.of('nobody', 'money')[0].why, 'The currency used there is not known')
 })
 
 test('weather drops any daily value that cannot be true and keeps the rest', () => {
@@ -136,7 +136,7 @@ test('the MCP tool answers through the router and names what it skipped', async 
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_place","arguments":{"place":"Tokyo","jobs":["weather"]}}}'], { PRODUCK_MCP_URL: land.base })
     const text = replies[0].result.content[0].text
     assert.match(text, /Weather: 9°C now/)
-    assert.match(text, /Skipped paid: no route for this job/)
+    assert.match(text, /^Weather: 9°C now.*\[answered by open-meteo in \d+ ms\] Before that: paid was skipped \(Ducksellite cannot fly it yet\)\.$/m)
     assert.equal(replies[0].result.isError, false)
   } finally {
     await land.close()

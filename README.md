@@ -1,6 +1,6 @@
 # Ducksellite
 
-**Know a place before you go. Watch your agent pick the best service for every part of the answer.**
+**Know a place before you go. See which service answered every part, found through Produck at the moment you ask.**
 
 ![Ducksellite answering about Tokyo](docs/ducksellite.png)
 
@@ -13,10 +13,10 @@ Before a trip you check the weather on one site, your budget in local money on a
 Name the place, tick what you need to know, and send the ducks.
 
 - Seven duck satellites orbit Planet Duck, **one duck per job**: Location, Weather, Money, About, Companies, Research, Open source.
-- For each job you ticked, the duck asks **Produck** which services can do it, and flies them in the order Produck lists them.
-- It flies the first of them, checks that the reply really holds a usable answer, and beams it down to the place on the map.
+- For each job you ticked, the duck asks **Produck** which services can do it, and tries them in the order Produck lists them.
+- For each one it can fly, it checks that the reply really holds a usable answer, and beams it down to the place on the map.
 - Every card names the service that answered and how long it took. The Location card shows which place was found, so you always know what the other answers are about. The flight log shows each step.
-- Press **Try without …** on an answer to take that service away and ask again. The agent moves on through the services Produck listed, up to four per job. If none can answer, it says so plainly and shows nothing invented.
+- Press **Try without …** on an answer to take that service away and ask again. The button is there when Produck lists another service the agent can fly for that job; the agent then moves on to it, up to four per job. If none can answer, the card says so plainly, with who was tried and why, and shows nothing invented.
 
 The weather card shows today and tomorrow, and adds a packing tip when the weather calls for one. The money card converts your budget into the local currency, from the currency you choose.
 
@@ -83,6 +83,7 @@ Open http://localhost:4320
 | `HOST` | Address the server listens on | `127.0.0.1` |
 | `ASKS_PER_MINUTE` | Questions all visitors together may ask in a minute (one visitor: 12). A value that is not a whole number above zero is ignored | `60` |
 | `ASKS_PER_DAY` | Questions all visitors together may ask in a day | `3000` |
+| `PRODUCK_MCP_URL` | Address of the Produck MCP router | Produck's own |
 | `TRUST_PROXY` | Set to `1` behind a proxy, so visitors are told apart by the address the proxy adds | not set |
 
 There is nothing to install: the project has no dependencies besides the 3D library bundled in `web/vendor`.
@@ -105,7 +106,9 @@ The key is read from the same `.env` file. It gives the agent one tool, `ask_pla
 | Path | What it holds |
 |---|---|
 | `lib/produck.js` | Client for the Produck MCP router |
-| `lib/jobs.js` | The seven jobs and the goal each one hands to Produck |
+| `lib/jobs.js` | Location and the six jobs, with the goal each one hands to Produck |
+| `lib/money.js` | Which currency a country uses |
+| `lib/env.js`, `lib/limit.js` | Reads the `.env` file; the caps on questions |
 | `lib/pilots.js` | How to ask each known route and how to check its reply |
 | `lib/agent.js` | Find services, fly the best, fall back, report every step |
 | `api/ask.js`, `server.js` | Streams the steps to the page as they happen |

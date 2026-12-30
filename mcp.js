@@ -17,9 +17,9 @@ const TOOL = {
     type: 'object',
     properties: {
       place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
-      jobs: { type: 'array', items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. Left out: weather, money and about' },
-      amount: { type: 'number', minimum: 0.01, description: 'Budget to convert into the local currency. Left out: 1000' },
-      currency: { enum: HOMES, description: 'Currency of the budget. Left out: INR' }
+      jobs: { type: 'array', items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. If left out: weather, money and about' },
+      amount: { type: 'number', minimum: 0.01, description: 'Budget to convert into the local currency. If left out: 1000' },
+      currency: { enum: HOMES, description: 'Currency of the budget. If left out: INR' }
     },
     required: ['place'],
     additionalProperties: false
@@ -36,10 +36,15 @@ async function askPlace(wanted) {
   await agent.ask({ place, jobs, amount, currency }, (event) => events.push(event))
   const stopped = events.find((event) => event.type === 'stopped')
   if (stopped) return { text: stopped.why, failed: true }
+  // One line per part, with the services that failed or were skipped for that part on the same line.
+  const names = new Map()
+  const before = {}
   const lines = events.flatMap((event) => {
-    if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [${event.name}, ${event.ms} ms]`]
-    if (event.type === 'fail' || event.type === 'skip') return [`${event.type === 'fail' ? 'Tried' : 'Skipped'} ${event.service}: ${event.why}`]
-    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}`]
+    if (event.type === 'found') for (const service of event.services) names.set(service.id, service.name)
+    if (event.type === 'fail' || event.type === 'skip') (before[event.job] ??= []).push(`${names.get(event.service) ?? event.service} ${event.type === 'fail' ? 'failed' : 'was skipped'} (${event.why})`)
+    const earlier = before[event.job]?.length ? ` Before that: ${before[event.job].join('; ')}.` : ''
+    if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${earlier}`]
+    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${earlier}`]
     return []
   })
   const useful = events.some((event) => (event.type === 'answer' && event.job !== 'place') || event.calm)
@@ -54,7 +59,7 @@ async function handle({ id, method, params }) {
   if (method === 'ping') return {}
   if (method === 'tools/call') {
     if (params?.name !== TOOL.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
-    const made = await askPlace(params.arguments).catch((error) => ({ text: `Ducksellite could not run: ${error.message}`, failed: true }))
+    const made = await askPlace(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
     return { content: [{ type: 'text', text: made.text }], isError: made.failed }
   }
   if (id === undefined) return undefined

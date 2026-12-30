@@ -78,4 +78,5 @@ main :disabled { opacity: .5; cursor: wait; }
 #answers article p, #answers article small, .ground { overflow-wrap: anywhere; }
 .ground { white-space: normal; text-align: left; max-width: 100%; }
 @media (max-width: 900px) { #count { display: none; } .tag { max-width: 120px; } .again { display: block; } }
+@media (max-width: 1000px) { #count { display: none; } }
 #pitch, #count { margin-left: 0; padding-left: 0; }

@@ -40,7 +40,7 @@ server.on('error', (error) => {
 // A caller that opens a request and never finishes it is let go after 15 seconds.
 server.requestTimeout = 15000
 server.headersTimeout = 10000
-server.listen(port, process.env.HOST ?? '127.0.0.1', () => {
+server.listen(port, process.env.HOST || '127.0.0.1', () => {
   console.log(`Ducksellite is in orbit: http://localhost:${port}`)
   if (!process.env.PRODUCK_API_KEY) console.log('PRODUCK_API_KEY is missing. Add the line PRODUCK_API_KEY=your_key to the .env file next to server.js and start again.')
 })

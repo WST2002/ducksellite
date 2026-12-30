@@ -69,13 +69,15 @@ test('taking a service away works over the web address too', async () => {
   const events = await lines(response)
   assert.equal(events.filter((event) => event.type === 'answer' && event.job === 'weather').length, 0)
   const nobody = events.find((event) => event.type === 'nobody' && event.job === 'weather')
-  assert.deepEqual(nobody.tried, ['open-meteo: left out by you'])
+  assert.deepEqual(nobody.tried, [])
+  assert.deepEqual(nobody.left, ['open-meteo'])
 })
 
 test('a question that is refused before Produck does not use up the quota', async () => {
   for (let turn = 0; turn < 20; turn += 1) {
     const response = await post(JSON.stringify({ place: 'Tokyo', jobs: ['nonsense'] }), { 'x-forwarded-for': '10.8.8.8' })
-    assert.equal((await lines(response))[0].type, 'stopped')
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, /Choose at least one/)
   }
   assert.equal((await post(JSON.stringify({ place: 'Tokyo', jobs: ['weather'] }), { 'x-forwarded-for': '10.8.8.8' })).status, 200)
 })

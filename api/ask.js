@@ -49,7 +49,9 @@ export default async function ask(request, response) {
   // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
   // after the settings file has been loaded.
   limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
-  const full = problemWith(input) ? null : limiter.refusal(caller(request))
+  const problem = problemWith(input)
+  if (problem) return refuse(400, problem)
+  const full = limiter.refusal(caller(request))
   if (full) return refuse(429, full)
   try {
     agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
