@@ -65,8 +65,9 @@ export default async function ask(request, response) {
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   // Services that cost credits are flown only when the server allows it and the visitor asked for it.
   const send = (event) => open && response.write(`${JSON.stringify(event)}\n`)
+  const paidOff = input.paid === true && process.env.ALLOW_PAID !== '1'
   if (replaying) replay(input.need, send)
-  else if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
-  else await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
+  else if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1', paidOff }, send, { alive: () => open })
+  else await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1', paidOff }, send, { alive: () => open })
   response.end()
 }

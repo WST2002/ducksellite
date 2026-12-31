@@ -144,7 +144,7 @@ test('real replies: a quote sent under other field names than the catalog declar
   assert.equal(verdict.line, 'Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
   assert.deepEqual(verdict.plan, [{ service: 'twelve-data', route: 'twelve-data:get:/price', status: 'verified' }, { service: 'finnhub', route: 'finnhub:get:/quote', status: 'schema mismatch', readLive: true }])
   assert.equal(verdict.why[1], 'Backup: Finnhub: its reply does not fit the catalog (0 of 7 fields), so read it by its live field names; it answered the sample (AAPL = 339.98 USD) in 3328 ms; its answer is 0.05% from the first.')
-  assert.deepEqual(verdict.care, [{ name: 'Finnhub', declared: ['c', 'd', 'h', 'l'], sent: ['change', 'current_price', 'high_price', 'low_price'] }])
+  assert.deepEqual(verdict.care, [{ kind: 'mismatch', name: 'Finnhub', declared: ['c', 'd', 'h', 'l'], sent: ['change', 'current_price', 'high_price', 'low_price'] }])
   assert.deepEqual(verdict.avoid, [])
 })
 
@@ -228,7 +228,7 @@ test('the recorded real run is judged by the same code as a live one, and sends 
   const lines = Object.fromEntries(recordedNeeds.map((need) => { const events = []; replay(need, (event) => events.push(event)); assert.equal(events.at(-1).requests, 0); return [need, events.find((event) => event.type === 'verdict')] }))
   assert.equal(lines.stock.line, 'Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
   assert.equal(lines.rate.line, 'Use Frankfurter first. Fall back to Twelve Data: it answered the same question within 0.267%.')
-  assert.deepEqual(lines.rate.care, [{ name: 'Twelve Data', declared: ['symbol'], sent: ['currency_pair'] }])
+  assert.deepEqual(lines.rate.care, [{ kind: 'partial', name: 'Twelve Data', declared: ['symbol'], sent: ['currency_pair'] }])
   assert.equal(lines.crypto.line, 'Use Twelve Data first. Fall back to CoinGecko: it answered the same question within 0.257%.')
   assert.equal(lines.companies.line, 'Use GLEIF first. Fall back to CompanyEnrich, read by the field names it really sends: it answered the same sample.')
   assert.equal(lines.search.line, 'Use Tavily first. Fall back to Exa: it answered the same sample.')
@@ -248,4 +248,12 @@ test('the recorded run reads its replies as on the day they were saved, so it gi
   } finally {
     Date.now = real
   }
+})
+
+test('when the visitor asks for paid services on a server that keeps them off, the reason says so and nothing is flown', async () => {
+  const run = await check(setup(), { need: 'rate', paid: false, paidOff: true })
+  assert.equal(run.of('checked').find((card) => card.service === 'twelve-data').why, 'it costs credits and paid checks are switched off on this server')
+  assert.equal(run.seen.filter((call) => call.route_id === TWELVE).length, 0)
+  const down = (name) => ({ service: name, name, route: `${name}:get:/x`, access: 'instant', flown: false, ok: false, why: 'it costs credits and paid checks are switched off on this server' })
+  assert.equal(decide([down('a'), down('b')]).line, 'Nothing was tested: the 2 services that can answer this cost credits. Paid checks are switched off on this server.')
 })

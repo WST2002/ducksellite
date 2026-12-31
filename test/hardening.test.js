@@ -127,7 +127,7 @@ test('the MCP tool answers through the router and names what it did not fly', as
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"need":"weather"}}}'], { PRODUCK_MCP_URL: land.base })
     const lines = replies[0].result.content[0].text.split('\n')
     assert.equal(lines[0], 'Weather forecast, sample: Tokyo')
-    assert.equal(lines[1], 'Use open-meteo. There is no fallback yet: no second service gave a usable reply.')
+    assert.equal(lines[1], 'Use open-meteo. There is no fallback yet: no other service was tested.')
     assert.match(lines.at(-1), /^- open-meteo \(open-meteo:get:\/v1\/forecast\) \[unverified\]: answered in \d+ ms; catalog declares no reply shape; answer: 9°C now$/)
     assert.equal(lines.at(-2), '- other [not flown]: not flown, Produck lists it for this need, but this check carries no sample request for any of its routes')
     assert.equal(replies[0].result.isError, false)

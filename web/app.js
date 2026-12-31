@@ -227,9 +227,10 @@ let busy = false
 let finished = false
 let need = NEEDS[0]
 let shown = null
+let replayed = false
 
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
-const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['No sample yet', 'locked'] }
+const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['No sample yet', 'locked'], unlisted: ['Not listed', 'locked'] }
 const seconds = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)
 const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')).join(', ') + (list.length > 4 ? '…' : '')
 
@@ -269,11 +270,12 @@ function verdictCard(e) {
   const article = make('article', '', 'verdict')
   article.dataset.order = '0'
   article.append(make('h2', `Decision · ${e.label}`))
+  if (e.recorded) replayed = true
   if (e.recorded) article.append(make('p', `Recorded run of ${e.recorded.slice(0, 10)}, ${e.recorded.slice(11, 16)} UTC: real replies from Produck, saved and judged again now. Nothing was sent.`, 'recorded'))
   article.append(make('p', e.line, 'line'))
   if (e.why.length) { const list = make('ul', '', 'why'); for (const each of e.why) list.append(make('li', each)); article.append(list) }
   if (e.pick) article.append(make('p', !e.plan.length ? 'Look at both answers yourself before you choose one.' : e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
-  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the names it sends.`, 'shape warn'))
+  for (const each of e.care) article.append(make('p', `${each.kind === 'partial' ? `${each.name}: the catalog declares ${few(each.declared)}, which ${each.declared.length === 1 ? 'is' : 'are'} not in the live reply; the reply has ${few(each.sent)}, which the catalog does not declare. Check the field your code reads.` : `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the names it sends.`}`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
     const plan = JSON.stringify({ [e.job === 'route' ? 'checked' : 'need']: e.job === 'route' ? 'your route' : e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
@@ -290,7 +292,7 @@ function verdictCard(e) {
   }
   if (e.caveat) article.append(make('p', e.caveat, 'hint'))
   const down = e.unflown.filter((each) => /credits/.test(each.why)).map((each) => each.name)
-  if (down.length) article.append(make('p', `${down.join(' and ')} ${down.length === 1 ? 'was' : 'were'} not flown because ${down.length === 1 ? 'it costs' : 'they cost'} credits. Tick "Also fly services that cost credits" to include ${down.length === 1 ? 'it' : 'them'}.`, 'note'))
+  if (down.length) article.append(make('p', `${down.join(' and ')} ${down.length === 1 ? 'was' : 'were'} not flown because ${down.length === 1 ? 'it costs' : 'they cost'} credits. ${e.unflown.some((each) => /switched off/.test(each.why)) ? 'Paid checks are switched off on this server.' : `Tick "Also fly services that cost credits" to include ${down.length === 1 ? 'it' : 'them'}.`}`, 'note'))
   $('answers').prepend(article)
 }
 
@@ -299,7 +301,7 @@ const PACE = { look: 450, found: 1100, checked: 350, landed: 120 }
 const seatOf = (service) => seats.get(service)
 const fly = (seat) => { const sat = ducks.get(seat); if (!sat) return; Object.assign(sat, { away: true, orbit: 9, grow: 0 }); sat.tag.hidden = true }
 const SHOW = {
-  look: (e) => { for (const sat of ducks.values()) { Object.assign(sat, { away: false, orbit: 1.02, grow: 0 }); sat.tag.hidden = true } say(`Produck search · who can do "${e.label}"? · sample: ${e.sample}`) },
+  look: (e) => { for (const sat of ducks.values()) { Object.assign(sat, { away: false, orbit: 1.02, grow: 0 }); sat.tag.hidden = true } replayed = false; say(e.job === 'route' ? 'Produck search · looking up your route in the catalog' : `Produck search · who can do "${e.label}"? · sample: ${e.sample}`) },
   found: (e) => {
     seats.clear()
     const free = [...ducks.keys()]
@@ -308,19 +310,19 @@ const SHOW = {
     say(e.services.length ? `Produck search lists ${e.services.map((service) => `${service.name}${ACCESS_WORD[service.access] ? ` (${ACCESS_WORD[service.access]})` : ''}`).join(', ')}` : 'Produck search lists no service')
   },
   try: (e) => { mark(seatOf(e.service), 'try'); say(`Produck execute · ${e.route}`) },
-  landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} is back` : `${nameOf(e.service)} stayed down`) },
+  landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} replied` : `${nameOf(e.service)} was not tested`) },
   checked: (e) => {
     const sound = ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(e.status)
     mark(seatOf(e.service), !e.flown ? 'idle' : e.status === 'verified' ? 'answer' : e.status === 'partial match' ? 'part' : sound ? 'care' : 'fail')
     // A duck whose service cannot do this job, or failed it, leaves the orbit. One that only waits for credits stays.
-    if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1200)
+    if (e.access === 'none' || e.access === 'unlisted' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1200)
     serviceCard(e)
     say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · ${STATUS[e.status][0].toLowerCase()}`, !e.flown ? '' : sound ? 'answer' : 'fail')
   },
   verdict: (e) => { verdictCard(e); say(e.line, e.pick ? 'answer' : 'nobody'); if (matchMedia('(max-width: 900px)').matches) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }) },
   nobody: (e) => { notice('No check', e.why); say(e.why, 'nobody') },
   stopped: (e) => notice('Not sent', e.why),
-  done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
+  done: (e) => { finished = true; $('tally').textContent = replayed ? 'recorded run · nothing sent' : e.requests ? `${e.requests} new ${e.requests === 1 ? 'call' : 'calls'} to Produck` : 'no new call: list and replies kept from a moment ago' }
 }
 function notice(label, text) {
   const article = make('article', '', 'none')
@@ -364,8 +366,9 @@ async function check(own = null) {
       for (const line of lines.filter(Boolean)) { const event = JSON.parse(line); SHOW[event.type]?.(event); if (!calm && PACE[event.type]) await new Promise((next) => setTimeout(next, PACE[event.type])) }
     }
     if (!finished) throw new Error('ended early')
-  } catch {
-    notice(reached ? 'Stopped early' : 'Not sent', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.')
+  } catch (error) {
+    const waited = error?.name === 'TimeoutError'
+    notice(reached ? 'Stopped early' : 'Not sent', reached ? 'The connection dropped before every duck was back. Send them again.' : waited ? 'No answer after a minute. Wait a little and send the ducks again.' : 'The server could not be reached. Check the connection and send the ducks again.')
   } finally {
     for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle')
     lock(false)
@@ -383,7 +386,9 @@ for (const each of NEEDS) {
     for (const other of $('needs').querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button))
     $('sample').textContent = each.sample
     // Once a result is on screen, choosing another need checks it at once, so the cards never show a need that is not the chosen one.
-    if (shown && shown !== each.id) check()
+    if (shown && shown !== each.id && !$('paid').checked) check()
+    // With the paid box ticked nothing is sent without the button: the old result is cleared instead.
+    else if (shown && shown !== each.id) { shown = null; $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; reset() }
     // A result of another kind (a recorded run, a route of your own) does not belong to the need picked now.
     else if (!shown && !busy && $('answers').children.length) { $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; reset() }
   })
@@ -409,6 +414,9 @@ $('probe').addEventListener('click', () => {
   const raw = $('request').value.trim()
   let request = {}
   $('answers').replaceChildren()
+  $('log').replaceChildren()
+  $('tally').textContent = ''
+  reset()
   if (!route) return notice('Not sent', 'Write the route first, the way Produck names it, for example frankfurter:get:/rates')
   try {
     if (raw) request = JSON.parse(raw)
