@@ -9,7 +9,7 @@ const NEEDS = [
 ]
 // One duck per service Produck lists for the need, up to five.
 const CREW = ['one', 'two', 'three', 'four', 'five']
-const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
+const SHADES = { idle: 0xffd84a, found: 0xffe27a, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -160,7 +160,7 @@ function beam(id) {
 }
 
 function reset() {
-  for (const sat of ducks.values()) { sat.label = ''; sat.away = false; sat.orbit = 2.05; mark(sat.id, 'idle') }
+  for (const sat of ducks.values()) { sat.label = ''; mark(sat.id, 'idle') }
   for (const { line } of beams.splice(0)) { scene.remove(line); line.geometry.dispose() }
   pin.visible = false
   spot = null
@@ -195,8 +195,16 @@ function frame(time) {
     sat.duck.getWorldPosition(here).project(camera)
     const half = sat.tag.offsetWidth / 2 + 6
     sat.tag.style.left = `${Math.max(half, Math.min((innerWidth > 900 ? document.querySelector('main').offsetLeft : width) - half, ((here.x + 1) / 2) * width))}px`
-    sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
+    sat.at = { x: parseFloat(sat.tag.style.left), y: ((1 - here.y) / 2) * height, half }
     sat.tag.style.opacity = here.z < 1 && sat.duck.visible ? 1 : 0
+  }
+  // Two labels never sit on top of each other: the lower one is moved down a line.
+  const placed = []
+  for (const sat of [...ducks.values()].filter((each) => !each.tag.hidden && each.at).sort((a, b) => a.at.y - b.at.y)) {
+    let y = sat.at.y
+    while (placed.some((other) => Math.abs(other.x - sat.at.x) < other.half + sat.at.half && Math.abs(other.y - y) < 24)) y += 24
+    placed.push({ x: sat.at.x, y, half: sat.at.half })
+    sat.tag.style.top = `${y}px`
   }
   for (const { line, sat } of beams) {
     sat.duck.getWorldPosition(here)
@@ -282,10 +290,11 @@ function verdictCard(e) {
   $('answers').prepend(article)
 }
 
+const PACE = { look: 450, found: 1100, checked: 350 }
 const seatOf = (service) => seats.get(service)
 const fly = (seat) => { const sat = ducks.get(seat); if (!sat) return; Object.assign(sat, { away: true, orbit: 9, grow: 0 }); sat.tag.hidden = true }
 const SHOW = {
-  look: (e) => say(`${e.label}: asking Produck who can do this · sample: ${e.sample}`),
+  look: (e) => { for (const sat of ducks.values()) { Object.assign(sat, { away: false, orbit: 1.02, grow: 0 }); sat.tag.hidden = true } say(`${e.label}: asking Produck who can do this · sample: ${e.sample}`) },
   found: (e) => {
     seats.clear()
     const free = [...ducks.keys()]
@@ -293,16 +302,16 @@ const SHOW = {
     for (const seat of free) fly(seat)
     say(`Produck lists ${e.services.map((service) => service.name).join(', ') || 'no service'}`)
   },
-  try: (e) => { mark(seatOf(e.service), 'try', 'flying'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
+  try: (e) => { mark(seatOf(e.service), 'try'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   checked: (e) => {
     const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
-    mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail', !e.flown ? '' : sound ? seconds(e.ms) : 'not sound')
+    mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail')
     // A duck whose service cannot do this job, or failed it, leaves the orbit. One that only waits for credits stays.
-    if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1500)
+    if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1200)
     serviceCard(e)
     say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · catalog: ${e.shape.verdict}`, !e.flown ? '' : sound ? 'answer' : 'fail')
   },
-  verdict: (e) => { verdictCard(e); say(e.line, e.pick ? 'answer' : 'nobody') },
+  verdict: (e) => { verdictCard(e); say(e.line, e.pick ? 'answer' : 'nobody'); if (matchMedia('(max-width: 900px)').matches) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }) },
   nobody: (e) => { notice('No check', e.why); say(e.why, 'nobody') },
   stopped: (e) => notice('Not sent', e.why),
   done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
@@ -328,7 +337,6 @@ async function check() {
   $('log').replaceChildren()
   $('tally').textContent = 'working…'
   const small = matchMedia('(max-width: 900px)').matches
-  if (small) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   let reached = false
   try {
     const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ need: need.id, paid: $('paid').checked }) })
@@ -345,7 +353,8 @@ async function check() {
       if (done) break
       const lines = (rest + value).split('\n')
       rest = lines.pop()
-      for (const line of lines.filter(Boolean)) { const event = JSON.parse(line); SHOW[event.type]?.(event) }
+      // Replies can land within one frame of each other; each step is given a moment on screen so the orbit reads as a story.
+      for (const line of lines.filter(Boolean)) { const event = JSON.parse(line); SHOW[event.type]?.(event); if (!calm && PACE[event.type]) await new Promise((next) => setTimeout(next, PACE[event.type])) }
     }
     if (!finished) throw new Error('ended early')
   } catch {

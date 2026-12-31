@@ -74,12 +74,12 @@ main :disabled { opacity: .5; cursor: wait; }
 .again { display: none; margin-top: 4px; width: 100%; }
 @media (max-width: 400px) { .row { flex-wrap: wrap; } .row > input { flex: 1 1 100%; } #go { flex: 1; } #purse label { flex: 1 1 100%; } }
 #pitch { margin: 2px 0 0; color: var(--ink); font-size: 14px; }
-.tag { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.tag { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #answers article p, #answers article small, .ground { overflow-wrap: anywhere; }
 .ground { white-space: normal; text-align: left; max-width: 100%; }
 @media (max-width: 900px) { #count { display: none; } .tag { max-width: 190px; } .again { display: block; } }
 @media (max-width: 1000px) { #count { display: none; } }
-@media (max-width: 599px) { .tag { max-width: 120px; } }
+@media (max-width: 599px) { .tag { max-width: 170px; font-size: 11px; } }
 #log:focus-visible { outline: 2px solid var(--duck); outline-offset: 2px; }
 #place::placeholder { color: #9aa3b5; }
 #pitch, #count { margin-left: 0; padding-left: 0; }
