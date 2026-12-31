@@ -344,7 +344,7 @@ test('snow wording follows the numbers the card shows', () => {
 
 test('a job with nothing to fly says so, and a list still being fetched is not called remembered', async () => {
   const setup = (list) => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : list), routes: { [GEO]: { body: spot } } })
-  assert.equal((await run(setup([service('other'), service('more')]), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0].why, 'Ducksellite cannot fly any of the services Produck lists for this yet')
+  assert.equal((await run(setup([service('other'), service('more')]), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0].why, 'Produck lists services for this, but none that Ducksellite can fly yet')
   assert.equal((await run(setup([]), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0].why, 'Produck lists no service for this')
   const land = await world(setup([service('sky', SKY)]))
   try {
@@ -354,4 +354,58 @@ test('a job with nothing to fly says so, and a list still being fetched is not c
   } finally {
     await land.close()
   }
+})
+
+const WIKI = 'wikipedia:get:/page/summary/{title}'
+const FX = 'frankfurter:get:/rates'
+const WORKS = 'openalex:get:/works'
+
+test('a page about something else with the same name is not the description of the place', () => {
+  const batman = { spot: { name: 'Batman', lat: 37.88, lon: 41.13 } }
+  const read = (body, facts = batman) => PILOTS[WIKI].read(body, facts)
+  assert.equal(read({ type: 'standard', title: 'Batman', extract: 'Batman is a superhero who appears in American comic books.' }), null)
+  assert.equal(read({ type: 'standard', title: 'Batman', coordinates: { lat: 31.9, lon: -102.1 }, extract: 'Batman is a town in Texas.' }), null)
+  assert.equal(read({ type: 'standard', title: 'Batman', coordinates: { lat: '37.9', lon: 41.1 }, extract: 'Batman is a city.' }), null)
+  assert.equal(read({ type: 'standard', title: 'Batman, Turkey', coordinates: { lat: 37.89, lon: 41.13 }, extract: 'Batman is a city in Turkey.' }).text, 'Batman is a city in Turkey.')
+  const fiji = { spot: { name: 'Taveuni', lat: -16.85, lon: -179.97 } }
+  assert.equal(read({ title: 'Taveuni', coordinates: { lat: -16.84, lon: 179.96 }, extract: 'Taveuni is an island of Fiji.' }, fiji).text, 'Taveuni is an island of Fiji.')
+})
+
+test('a forecast for another place or in another unit is refused', () => {
+  const facts = { spot: { name: 'Tokyo', lat: 35.69, lon: 139.69 } }
+  const sky = (more) => PILOTS[SKY].read({ current: { temperature_2m: 12 }, ...more }, facts)
+  assert.equal(sky({ latitude: -33.87, longitude: 151.21 }), null)
+  assert.equal(sky({ latitude: 35.7, longitude: 139.7, current_units: { temperature_2m: '°F' } }), null)
+  assert.equal(sky({ latitude: 35.7, longitude: 139.7, current_units: { temperature_2m: '°C' } }).text, '12°C now')
+  assert.equal(sky({}).text, '12°C now')
+})
+
+test('the newest rate is used and a rate from another month is refused', () => {
+  const facts = { home: 'INR', amount: 1000, spot: { name: 'Tokyo', countryCode: 'JP' } }
+  const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10)
+  const read = (rows) => PILOTS[FX].read(rows, facts)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.5, date: day(3) }, { base: 'INR', quote: 'JPY', rate: 1.7, date: day(1) }]).text, '1,000 INR = 1,700 JPY')
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: day(4) }]).note, `Rate on ${day(4)}`)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: '2020-01-02' }]), null)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: '2099-12-31' }]), null)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7 }]).note, null)
+})
+
+test('a paper without a title does not lose the answer, and markup is not shown', () => {
+  const read = (results, count = 1234) => PILOTS[WORKS].read({ meta: { count }, results })
+  assert.match(read([{ title: null }, { title: 'Seismic risk in <i>Tokyo</i> <scp>Bay</scp>' }]).text, /for example Seismic risk in Tokyo Bay$/)
+  assert.equal(read([{ title: null }, {}]), null)
+})
+
+test('a passing trouble is not called a service the agent cannot fly, and a fallback is told on the card', async () => {
+  const unread = [{ id: 'a', name: 'A', unread: true, routes: [] }, service('other')]
+  const setup = (list, routes = {}) => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : list), routes: { [GEO]: { body: spot }, ...routes } })
+  const lost = (await run(setup(unread), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0]
+  assert.equal(lost.why, 'No service could answer this right now')
+  assert.deepEqual(lost.tried, ['A: its routes could not be read'])
+  const slash = { results: [{ name: 'Biel/Bienne', country: 'Land', country_code: 'CH', latitude: 47.1, longitude: 7.2 }] }
+  const about = (await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [service('wikipedia', WIKI)]), routes: { [GEO]: { body: slash } } }, { place: 'Biel', jobs: ['about'] })).of('nobody', 'about')[0]
+  assert.deepEqual([about.why, about.tried], ['No service could answer this right now', ['wikipedia: this place name cannot be sent to it']])
+  const two = (await run(setup([service('down', SKY), service('up', SKY)], { [SKY]: () => ({ status: 503 }) }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0]
+  assert.deepEqual(two.tried, ['down: error 503', 'up: error 503'])
 })

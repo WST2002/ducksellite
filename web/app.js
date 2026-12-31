@@ -219,7 +219,7 @@ let busy = false
 function card(label, text, via, none, fixed, tried = [], left = []) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
-  if (tried.length) article.append(make('p', `Tried ${tried.join(' · ')}`, 'note'))
+  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried'} ${tried.join(' · ')}`, 'note'))
   if (left.length) article.append(make('p', `Left out by you: ${left.join(', ')}`, 'note'))
   article.dataset.order = String(ORDER.indexOf(label))
   if (via) {
@@ -248,12 +248,12 @@ const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').
 
 const SHOW = {
   look: (e) => mark(e.job, 'found', 'asking Produck'),
-  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? "from Produck's list fetched earlier:" : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? 'Produck listed earlier' : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'no service'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
   spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
-  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place' || !e.spare); say(`${e.label} answered by ${e.name}`, 'answer') },
+  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place' || !e.spare, e.tried ?? []); say(`${e.label} answered by ${e.name}`, 'answer') },
   nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? [], e.left ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
   stopped: (e) => card('Not sent', e.why, null, true),
   done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
@@ -295,8 +295,10 @@ async function ask(wanted, keepGrounded = false) {
   const waiting = make('p', 'The ducks are out. Answers land here as they come back.', 'waiting')
   $('answers').append(waiting)
   if (small) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+  let reached = false
   try {
     const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...wanted, grounded: [...grounded.keys()] }) })
+    reached = true
     if (!response.ok) {
       finished = true
       card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
@@ -314,7 +316,7 @@ async function ask(wanted, keepGrounded = false) {
     if (!finished) throw new Error('ended early')
   } catch {
     settle()
-    card('Stopped early', 'The connection dropped before every duck was back. Send them again.', null, true)
+    card('Stopped early', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.', null, true)
   } finally {
     lock(false)
     purse()

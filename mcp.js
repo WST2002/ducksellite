@@ -17,7 +17,7 @@ const TOOL = {
     type: 'object',
     properties: {
       place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
-      jobs: { type: 'array', items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. If left out: weather, money and about' },
+      jobs: { type: 'array', minItems: 1, items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. If left out: weather, money and about' },
       amount: { type: 'number', minimum: 0.01, maximum: 999999999999, description: 'Budget to convert into the local currency. If left out: 1000' },
       currency: { enum: HOMES, description: 'Currency of the budget. If left out: INR' }
     },

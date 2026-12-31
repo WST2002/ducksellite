@@ -24,7 +24,7 @@ const goodDay = () => ({
     [GEO]: { body: tokyo },
     [SKY]: { body: sky },
     [FX]: { body: [{ date: '2026-12-30', base: 'INR', quote: 'JPY', rate: 1.7 }] },
-    [WIKI]: { body: { title: 'Tokyo', extract: 'Tokyo is the capital of Japan.' } }
+    [WIKI]: { body: { title: 'Tokyo', coordinates: { lat: 35.68, lon: 139.76 }, extract: 'Tokyo is the capital of Japan.' } }
   }
 })
 
@@ -174,7 +174,7 @@ test('the key is sent only as a header and a missing key is refused', async () =
 
 test('only what was asked is answered, and a long text ends on a whole sentence', async () => {
   const setup = goodDay()
-  setup.routes[WIKI] = { body: { title: 'Tokyo', extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
+  setup.routes[WIKI] = { body: { title: 'Tokyo', coordinates: { lat: 35.68, lon: 139.76 }, extract: `Tokyo is the capital of Japan. ${'It is very large and busy. '.repeat(20)}` } }
   const asked = await ask(setup, { place: 'Tokyo', jobs: ['weather', 'money'] })
   assert.deepEqual(asked.of('answer').map((event) => event.job).sort(), ['money', 'place', 'weather'])
   const about = (await ask(setup, { place: 'Tokyo', jobs: ['about'] })).of('answer', 'about')[0].text
