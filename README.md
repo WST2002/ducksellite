@@ -81,7 +81,7 @@ Produck lists up to five services for a need; the ones Ducksellite has a sample 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-105 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+106 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test

@@ -257,3 +257,8 @@ test('when the visitor asks for paid services on a server that keeps them off, t
   const down = (name) => ({ service: name, name, route: `${name}:get:/x`, access: 'instant', flown: false, ok: false, why: 'it costs credits and paid checks are switched off on this server' })
   assert.equal(decide([down('a'), down('b')]).line, 'Nothing was tested: the 2 services that can answer this cost credits. Paid checks are switched off on this server.')
 })
+
+test('a number in the query of an own route is sent as text, the way Produck accepts it', async () => {
+  const run = await probe(setup(), { route: FX, request: { query: { base: 'INR', amount: 5, flag: true } } })
+  assert.deepEqual(run.seen.find((call) => call.route_id === FX).query, { base: 'INR', amount: '5', flag: 'true' })
+})
