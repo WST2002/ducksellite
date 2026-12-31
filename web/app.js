@@ -282,7 +282,7 @@ function verdictCard(e) {
   for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the live names.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
-    const plan = JSON.stringify({ need: e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
+    const plan = JSON.stringify({ [e.job === 'route' ? 'checked' : 'need']: e.job === 'route' ? 'your route' : e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
     article.append(make('pre', plan))
     const copy = make('button', 'Copy this order', 'ground')
     copy.type = 'button'
@@ -336,14 +336,14 @@ function notice(label, text) {
 const lock = (on) => {
   busy = on
   document.body.classList.toggle('busy', on)
-  for (const control of document.querySelectorAll('main button, main input, main select')) control.disabled = on
+  for (const control of document.querySelectorAll('main button, main input, main select, main textarea')) control.disabled = on
 }
 
-async function check() {
+async function check(own = null) {
   if (busy) return
   lock(true)
   $('what').open = false
-  shown = need.id
+  shown = own ? null : need.id
   finished = false
   reset()
   $('answers').replaceChildren()
@@ -352,7 +352,7 @@ async function check() {
   const small = matchMedia('(max-width: 900px)').matches
   let reached = false
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ need: need.id, paid: $('paid').checked }) })
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(own ? { ...own, paid: $('paid').checked } : { need: need.id, paid: $('paid').checked }) })
     reached = true
     if (!response.ok) {
       finished = true
@@ -405,3 +405,19 @@ try {
 } catch {
   $('count').textContent = 'The orbit could not load. Checks still work.'
 }
+
+// A route of the developer's own, with their own request.
+$('probe').addEventListener('click', () => {
+  if (busy) return
+  const route = $('route').value.trim()
+  const raw = $('request').value.trim()
+  let request = {}
+  $('answers').replaceChildren()
+  if (!route) return notice('Not sent', 'Write the route first, the way Produck names it, for example frankfurter:get:/rates')
+  try {
+    if (raw) request = JSON.parse(raw)
+  } catch {
+    return notice('Not sent', 'The request is not valid JSON. Example: {"query":{"base":"INR","quotes":"JPY"}}')
+  }
+  check({ route, request })
+})

@@ -36,6 +36,8 @@ Every tested service ends in one of five states:
 | Unverified | The reply answers the sample, but the catalog does not say what the reply looks like |
 | Failed | The call failed, or the reply held no usable answer |
 
+**Your own route too.** The eleven needs are a quick start. Open "Or test a route of your own", write any route the way Produck names it and the request you plan to send, and Ducksellite looks the route up in the catalog, sends your request once and compares the reply with what the catalog declares. If the catalog says the route needs an input your request does not have, it tells you which one before anything is sent.
+
 A service that costs credits is tested only when you tick the box for it, and its reply is kept for half an hour, so the same check never spends twice.
 
 ## What one real run found
@@ -77,7 +79,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-128 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+131 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -138,7 +140,7 @@ Ducksellite is also an MCP server over stdio, so a coding agent can run the chec
 } } }
 ```
 
-The tool is `preflight`, with the fields `need` and `include_paid`. Its reply is the decision, the order to use, the reason for each place, and what each service did. It starts like this:
+The tool is `preflight`, with the fields `need` and `include_paid`, or `route` and `request` for a route of your own. Its reply is the decision, the order to use, the reason for each place, and what each service did. It starts like this:
 
 ```
 Stock quote, sample: AAPL

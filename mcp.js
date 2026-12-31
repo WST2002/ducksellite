@@ -32,10 +32,11 @@ const PREFLIGHT = {
   inputSchema: {
     type: 'object',
     properties: {
-      need: { enum: CHECKS.map((check) => check.id), description: 'What the agent will depend on' },
+      need: { enum: CHECKS.map((check) => check.id), description: 'What the agent will depend on. Give this, or route' },
+      route: { type: 'string', description: 'One route of your own, as Produck names it, for example frankfurter:get:/rates. It is flown once with your request and compared with the catalog' },
+      request: { type: 'object', description: 'The request for your route: query, body and path_params' },
       include_paid: { type: 'boolean', description: 'Also fly services that cost Produck credits. Works only when the server was started with ALLOW_PAID=1' }
     },
-    required: ['need'],
     additionalProperties: false
   }
 }
@@ -44,11 +45,13 @@ let agent
 const crew = () => (agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) }))
 
 async function preflight(wanted) {
-  const { need, include_paid: paid, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
-  if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use need, include_paid`, failed: true }
+  const { need, route, request, include_paid: paid, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
+  if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use need, route, request, include_paid`, failed: true }
   if (paid !== undefined && typeof paid !== 'boolean') return { text: 'include_paid must be true or false', failed: true }
   const events = []
-  await crew().check({ need, paid: paid === true && process.env.ALLOW_PAID === '1' }, (event) => events.push(event))
+  if ((need === undefined) === (route === undefined)) return { text: 'Give need or route, one of them', failed: true }
+  if (route !== undefined) await crew().probe({ route, request, paid: paid === true && process.env.ALLOW_PAID === '1' }, (event) => events.push(event))
+  else await crew().check({ need, paid: paid === true && process.env.ALLOW_PAID === '1' }, (event) => events.push(event))
   const stopped = events.find((event) => event.type === 'stopped' || event.type === 'nobody')
   if (stopped) return { text: stopped.why, failed: true }
   const verdict = events.find((event) => event.type === 'verdict')

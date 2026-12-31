@@ -173,3 +173,47 @@ test('a flight that costs credits is not paid for twice within half an hour, and
     await land.close()
   }
 })
+
+async function probe(made, input) {
+  const land = await world(made)
+  const events = []
+  try {
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 2000 }) }).probe(input, (event) => events.push(event))
+  } finally {
+    await land.close()
+  }
+  return { events, seen: land.seen, of: (type) => events.filter((event) => event.type === type) }
+}
+
+test('your own route: looked up in the catalog, flown once with your request, and compared with what the catalog declares', async () => {
+  const run = await probe(setup(), { route: FX, request: { query: { base: 'INR', quotes: 'JPY' } } })
+  const [card] = run.of('checked')
+  assert.deepEqual([card.route, card.status, card.flown, card.shape.present, card.shape.declared], [FX, 'verified', true, 4, 4])
+  assert.equal(run.of('verdict')[0].line, `${FX} replied the way the catalog says: all 4 declared fields are there.`)
+  assert.deepEqual(run.seen.filter((call) => call.route_id === FX).map((call) => call.query), [{ base: 'INR', quotes: 'JPY' }])
+  assert.equal(run.of('done').length, 1)
+})
+
+test('your own route: a paid route is not flown without the tick, a missing input is named, an unknown route is said to be unknown', async () => {
+  const paid = await probe(setup(), { route: TWELVE, request: { query: { symbol: 'INR/JPY' } } })
+  assert.equal(paid.of('checked')[0].why, 'it costs credits and paid flights are off')
+  assert.equal(paid.seen.filter((call) => call.route_id).length, 0)
+  const bare = await probe(setup(), { route: TWELVE, request: {}, paid: true })
+  assert.equal(bare.of('checked')[0].why, 'the catalog says this route needs symbol (query)')
+  assert.equal(bare.seen.filter((call) => call.route_id).length, 0)
+  const flown = await probe(setup(), { route: TWELVE, request: { query: { symbol: 'INR/JPY' } }, paid: true })
+  assert.equal(flown.of('checked')[0].status, 'partial match')
+  assert.match(flown.of('verdict')[0].line, /1 of 3 declared fields is not in the reply: symbol\.$/)
+  const unknown = await probe(setup(), { route: 'frankfurter:get:/nothing', request: {} })
+  assert.equal(unknown.of('verdict')[0].line, 'Not tested: Produck does not list this route.')
+  const locked = await probe(setup(), { route: 'firecrawl:post:/search', request: { body: { query: 'x' } } })
+  assert.equal(locked.of('checked')[0].why, 'needs your own key for this service')
+})
+
+test('your own route: a route or request that is not well formed is refused before anything is sent', async () => {
+  for (const input of [{ route: 'not a route' }, { route: 'x:get:/a b' }, { route: '../etc:get:/x' }, { route: FX, request: [] }, { route: FX, request: { query: 'a' } }, { route: FX, request: { headers: { a: 1 } } }, { route: 123 }, { route: FX + '/'.repeat(200) }]) {
+    const run = await probe(setup(), input)
+    assert.equal(run.of('stopped').length, 1, JSON.stringify(input))
+    assert.equal(run.seen.length, 0)
+  }
+})
