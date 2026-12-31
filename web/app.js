@@ -105,19 +105,14 @@ function planetDuck() {
 
 const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.85 }))
 const glow = new THREE.Mesh(new THREE.SphereGeometry(1.07, 48, 32), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.07, side: THREE.BackSide }))
-const pin = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff7a1a }))
-pin.visible = false
-scene.add(earth, glow, pin, planetDuck())
+scene.add(earth, glow, planetDuck())
 
 const starSpots = Float32Array.from({ length: 2400 }, () => (Math.random() - 0.5) * 60)
 const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(starSpots, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.05 }))
 scene.add(stars)
 
 const ducks = new Map()
-const beams = []
-let spot = null
 let view = { lon: 100, lat: 14, distance: 6.6 }
-let aim = null
 let held = null
 
 function launch() {
@@ -137,7 +132,7 @@ function launch() {
   $('count').title = `Produck is a router that lets an agent find and call many services with one key`
 }
 
-function mark(id, state, doing) {
+function mark(id, state) {
   const sat = ducks.get(id)
   if (!sat) return
   sat.state = state
@@ -145,25 +140,13 @@ function mark(id, state, doing) {
   sat.duck.userData.skin.emissive.setHex(SHADES[state])
   sat.duck.userData.skin.emissiveIntensity = state === 'idle' ? 0.3 : 0.7
   sat.grow = sat.away ? 0 : state === 'idle' ? 0.085 : 0.11
-  // On a narrow screen the colour of the tag tells the state; the service name is on the card below.
-  sat.tag.textContent = doing && innerWidth >= 600 ? `${sat.label}: ${doing}` : sat.label
+  sat.tag.textContent = sat.label
   sat.tag.className = `tag ${state}`
   sat.tag.hidden = !sat.label || sat.away
 }
 
-function beam(id) {
-  const sat = ducks.get(id)
-  if (!sat || !spot) return
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xb8ffd9, transparent: true, opacity: 0.9 }))
-  scene.add(line)
-  beams.push({ line, sat })
-}
-
 function reset() {
   for (const sat of ducks.values()) { sat.label = ''; mark(sat.id, 'idle') }
-  for (const { line } of beams.splice(0)) { scene.remove(line); line.geometry.dispose() }
-  pin.visible = false
-  spot = null
 }
 
 const here = new THREE.Vector3()
@@ -174,9 +157,7 @@ function frame(time) {
     camera.aspect = width / height
     camera.updateProjectionMatrix()
   }
-  const ease = calm ? 1 : 0.05
-  if (aim) { view.lon += (((aim.lon - view.lon + 540) % 360) - 180) * ease; view.lat += (aim.lat - view.lat) * ease }
-  else if (!held && !calm) view.lon += 0.03
+  if (!held && !calm) view.lon += 0.03
   const small = width <= 900
   camera.position.copy(onGlobe(view.lat, view.lon, view.distance * (small ? 1.75 : 1)))
   face.rotation.y = Math.atan2(camera.position.x, camera.position.z)
@@ -206,18 +187,12 @@ function frame(time) {
     placed.push({ x: sat.at.x, y, half: sat.at.half })
     sat.tag.style.top = `${y}px`
   }
-  for (const { line, sat } of beams) {
-    sat.duck.getWorldPosition(here)
-    line.geometry.setFromPoints([here.clone(), spot])
-    line.material.opacity = calm ? 0.9 : 0.55 + 0.35 * Math.sin(time * 0.006)
-  }
-  if (pin.visible && !calm) pin.scale.setScalar(1 + 0.5 * Math.sin(time * 0.006))
   renderer.render(scene, camera)
   requestAnimationFrame(frame)
 }
 
 const sky = $('sky')
-sky.addEventListener('pointerdown', (event) => { held = { x: event.clientX, y: event.clientY }; aim = null; sky.setPointerCapture(event.pointerId) })
+sky.addEventListener('pointerdown', (event) => { held = { x: event.clientX, y: event.clientY }; sky.setPointerCapture(event.pointerId) })
 sky.addEventListener('pointermove', (event) => {
   if (!held) return
   view.lon -= (event.clientX - held.x) * 0.3
@@ -351,7 +326,6 @@ async function check(own = null) {
   $('answers').replaceChildren()
   $('log').replaceChildren()
   $('tally').textContent = 'working…'
-  const small = matchMedia('(max-width: 900px)').matches
   let reached = false
   try {
     const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(own ? { ...own, paid: $('paid').checked } : { need: need.id, paid: $('paid').checked }), signal: AbortSignal.timeout(60000) })
