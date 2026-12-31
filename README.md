@@ -164,6 +164,13 @@ Order to use:
 
 What Ducksellite looks for is small: one field under another name, one missing input, two prices a little apart. It is easy to miss, because nothing fails loudly. The call succeeds and the code runs.
 
+| Without the check | With one duck |
+|---|---|
+| The call succeeds | You see which field the real reply sends |
+| Your agent reads the field the catalog names | You know it in seconds |
+| It returns nothing | Before you write the code |
+| No error tells you why | And you get a fallback that was tested too |
+
 What changes for someone building an agent:
 
 - **You find the gap before you write code, not after.** One check takes a few seconds and names the exact field.
