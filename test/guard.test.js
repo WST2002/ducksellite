@@ -554,3 +554,12 @@ test('a busy service is not asked again after the visitor has left', async () =>
     await land.close()
   }
 })
+
+test('the live shape of a Twelve Data rate is read', async () => {
+  const { PILOTS } = await import('../lib/pilots.js')
+  const facts = { amount: 50000, home: 'INR', spot: { name: 'Tokyo', countryCode: 'JP' } }
+  const stamp = Math.floor(Date.now() / 1000) - 600
+  const read = PILOTS['twelve-data:get:/exchange_rate'].read
+  assert.match(read({ currency_pair: 'INR/JPY', rate: 1.73084, timestamp: stamp }, facts).text, /JPY/)
+  assert.equal(read({ currency_pair: 'INR/USD', rate: 1.73084, timestamp: stamp }, facts), null)
+})
