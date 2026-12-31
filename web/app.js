@@ -219,7 +219,7 @@ let busy = false
 function card(label, text, via, none, fixed, tried = [], left = []) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
-  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried'} ${tried.join(' · ')}`, 'note'))
+  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried'} ${tried.map((line) => (line.includes(': ') ? `${line.replace(': ', ' (')})` : line)).join(' · ')}`, 'note'))
   if (left.length) article.append(make('p', `Left out by you: ${left.join(', ')}`, 'note'))
   article.dataset.order = String(ORDER.indexOf(label))
   if (via) {
@@ -316,7 +316,7 @@ async function ask(wanted, keepGrounded = false) {
     if (!finished) throw new Error('ended early')
   } catch {
     settle()
-    card('Stopped early', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.', null, true)
+    card(reached ? 'Stopped early' : 'Not sent', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.', null, true)
   } finally {
     lock(false)
     purse()

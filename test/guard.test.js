@@ -35,6 +35,8 @@ async function router(execute) {
   const server = http.createServer(async (request, response) => {
     let raw = ''
     for await (const chunk of request) raw += chunk
+    // A late request of another test can land on a port that was just reused; only this router's own agent counts.
+    if (!String(request.headers.authorization).endsWith(` only-${server.address().port}`)) return response.writeHead(404).end()
     const { id, params } = JSON.parse(raw)
     const send = (content) => response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id, result: { structuredContent: content } }))
     if (params.name === 'search') return send({ result: [service('geo', GEO, 'Geo')], error: null })
@@ -44,7 +46,7 @@ async function router(execute) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const ask = async (agent = {}, produck = {}) => {
     const events = []
-    await new Agent({ produck: new Produck({ key: 'k', base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5, ...produck }), ...agent }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
+    await new Agent({ produck: new Produck({ key: `only-${server.address().port}`, base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5, ...produck }), ...agent }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
     return events
   }
   return { seen, ask, close: () => new Promise((resolve) => server.close(resolve)) }
@@ -285,10 +287,10 @@ test('the caps count a minute as a minute and a day as a day', () => {
 })
 
 test('nothing is sent to the router once the time of a question is over', async () => {
-  const land = await router((send, response) => setTimeout(() => response.writeHead(429).end(), 250))
+  const land = await router((send, response) => setTimeout(() => response.writeHead(429).end(), 1200))
   try {
-    const events = await land.ask({ patienceMs: 300 }, { waitMs: 150, timeoutMs: 2000 })
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    const events = await land.ask({ patienceMs: 1500 }, { waitMs: 500, timeoutMs: 4000 })
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     assert.equal(land.seen.execute, 1)
     assert.equal(events.at(-1).requests, 2)
     assert.equal(events.find((event) => event.type === 'nobody').why, 'Ran out of time')
@@ -310,10 +312,10 @@ test('a list remembered from an earlier question is said to be remembered', asyn
 })
 
 test('a busy service is not asked again once the time of a question is over', async () => {
-  const land = await router((send) => setTimeout(() => send({ result: { status: 429 }, error: null }), 250))
+  const land = await router((send) => setTimeout(() => send({ result: { status: 429 }, error: null }), 1200))
   try {
-    const events = await land.ask({ patienceMs: 300 }, { waitMs: 150, timeoutMs: 2000 })
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    const events = await land.ask({ patienceMs: 1500 }, { waitMs: 500, timeoutMs: 4000 })
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     assert.equal(land.seen.execute, 1)
     assert.equal(events.at(-1).requests, 2)
   } finally {
@@ -408,4 +410,96 @@ test('a passing trouble is not called a service the agent cannot fly, and a fall
   assert.deepEqual([about.why, about.tried], ['No service could answer this right now', ['wikipedia: this place name cannot be sent to it']])
   const two = (await run(setup([service('down', SKY), service('up', SKY)], { [SKY]: () => ({ status: 503 }) }), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0]
   assert.deepEqual(two.tried, ['down: error 503', 'up: error 503'])
+})
+
+const TWELVE = 'twelve-data:get:/exchange_rate'
+const HUB = 'github:get:/search/repositories'
+const trip = { place: 'Tokyo', home: 'INR', amount: 1000, spot: { name: 'Tokyo', lat: 35.69, lon: 139.69, countryCode: 'JP' } }
+const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10)
+
+test('a very long text of half tags is read at once, and signs in a title stay', () => {
+  const started = Date.now()
+  PILOTS[WORKS].read({ meta: { count: 5 }, results: [{ title: '<'.repeat(200000) }] })
+  PILOTS[WIKI].read({ title: 'Tokyo', extract: '<'.repeat(200000), coordinates: { lat: 35.7, lon: 139.7 } }, trip)
+  assert.ok(Date.now() - started < 500)
+  assert.match(PILOTS[WORKS].read({ meta: { count: 5 }, results: [{ title: 'Outcomes in patients <18 and >65 years in <i>Tokyo</i>' }] }).text, /Outcomes in patients <18 and >65 years in Tokyo$/)
+})
+
+test('a rate row with an unreadable date never beats a dated one', () => {
+  const read = (rows) => PILOTS[FX].read(rows, trip)
+  for (const odd of [null, 'zzz', '2020-01-02T00:00:00Z', '02/01/2020', 1577923200]) {
+    assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: day(1) }, { base: 'INR', quote: 'JPY', rate: 9.9, date: odd }]).text, '1,000 INR = 1,700 JPY')
+    assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 9.9, date: odd }]), null)
+  }
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: day(1) }, { base: 'INR', quote: 'JPY', rate: 9.9 }]).text, '1,000 INR = 1,700 JPY')
+  assert.equal(read([{ base: 'INR', quote: 'USD', rate: 9.9, date: day(1) }]), null)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: day(9) }]).note, `Rate on ${day(9)}`)
+  assert.equal(read([{ base: 'INR', quote: 'JPY', rate: 1.7, date: day(12) }]), null)
+})
+
+test('the second money service is asked for the right pair and its rate must be fresh', () => {
+  assert.deepEqual(PILOTS[TWELVE].fill(trip), { query: { symbol: 'INR/JPY' } })
+  const read = (more) => PILOTS[TWELVE].read({ symbol: 'INR/JPY', rate: 1.7, ...more }, trip)
+  const stamp = Math.floor(Date.now() / 1000) - 3600
+  assert.deepEqual(read({ timestamp: stamp }), { text: '1,000 INR = 1,700 JPY', note: `Rate on ${new Date(stamp * 1000).toISOString().slice(0, 10)}` })
+  assert.equal(read({ timestamp: 946684800 }), null)
+  assert.equal(read({ timestamp: 'soon' }), null)
+  assert.equal(read({ status: 'error', code: 429, message: 'out of credits' }), null)
+  assert.equal(read({}).text, '1,000 INR = 1,700 JPY')
+  assert.equal(PILOTS[TWELVE].read({ symbol: 'JPY/INR', rate: 1.7 }, trip), null)
+})
+
+test('a search the service did not finish is not a count', () => {
+  assert.equal(PILOTS[HUB].read({ total_count: 0, incomplete_results: true, items: [] }), null)
+  assert.equal(PILOTS[HUB].read({ total_count: 3, incomplete_results: true, items: [{ full_name: 'a/tokyo' }] }), null)
+  assert.match(PILOTS[HUB].read({ total_count: 3, incomplete_results: false, items: [{ full_name: 'a/tokyo' }] }).text, /^3 open source projects/)
+})
+
+test('only a page with the name of the place, near the place, is its description', () => {
+  const near = { lat: 35.66, lon: 139.75 }
+  const read = (title, extract = `${title} is a busy place in Japan.`, coordinates = near) => PILOTS[WIKI].read({ type: 'standard', title, extract, coordinates }, trip)
+  for (const other of ['Tokyo Tower', 'Tokyo Disneyland', 'To', 'O', 'Kyo']) assert.equal(read(other), null, other)
+  for (const fine of ['Tokyo', 'Tōkyō', 'Tokyo (city)', 'Tokyo, Japan']) assert.ok(read(fine), fine)
+  assert.equal(read('Tokyo', '.'), null)
+  assert.equal(read('Tokyo', 'Tokyo'), null)
+  assert.ok(read('Tokyo', undefined, { lat: 40.6, lon: 139.75 }))
+  assert.equal(read('Tokyo', undefined, { lat: 40.8, lon: 139.75 }), null)
+  assert.equal(read('Tokyo', undefined, { lat: 35.66, lon: 145 }), null)
+  assert.equal(read('Tokyo', undefined, { lat: 35.66, lon: -40.3 }), null)
+  assert.ok(PILOTS[WIKI].read({ title: 'New York', extract: 'New York is a state in the United States.', coordinates: { lat: 42.9, lon: -75.5 } }, { spot: { name: 'New York City', lat: 40.7, lon: -74 } }))
+})
+
+test('the forecast is asked for the place found, and odd place or unit fields are refused', () => {
+  const asked = PILOTS[SKY].fill(trip).query
+  assert.deepEqual([asked.latitude, asked.longitude, asked.forecast_days], ['35.69', '139.69', '3'])
+  const sky = (more) => PILOTS[SKY].read({ current: { temperature_2m: 12 }, ...more }, trip)
+  assert.equal(sky({ latitude: '-33.87', longitude: '151.21' }), null)
+  assert.equal(sky({ latitude: -33.87 }), null)
+  assert.equal(sky({ latitude: 35.7, longitude: 139.7, current_units: { temperature_2m: ['°F'] } }), null)
+  assert.equal(sky({ latitude: 35.7, longitude: 139.7, current_units: { temperature_2m: 'K' } }), null)
+  assert.equal(sky({ latitude: 36.6, longitude: 139.7 }).text, '12°C now')
+  assert.equal(sky({ latitude: 36.8, longitude: 139.7 }), null)
+  const range = (max, min, now = 12) => sky({ daily: { temperature_2m_max: [max], temperature_2m_min: [min] }, current: { temperature_2m: now } }).text
+  assert.equal(range(10, 12), '12°C now')
+  assert.equal(range(25, 15, -20), '-20°C now')
+  const old = (back) => PILOTS[SKY].read({ current: { temperature_2m: 12, time: `${day(back)}T10:00` } }, trip)
+  assert.ok(old(0))
+  assert.equal(old(4), null)
+})
+
+test('the place card says south and west in words, and a point at zero zero is refused', () => {
+  const read = (hit) => PILOTS[GEO].read({ results: [hit] })
+  assert.equal(read({ name: 'Lima', country: 'Peru', country_code: 'PE', latitude: -12.04, longitude: -77.03 }).note, '12°S, 77°W')
+  assert.equal(read({ name: 'Tokyo', latitude: 0, longitude: 0 }), null)
+})
+
+test('the answer says who was flown before it, and a flown service is not pushed out by unread ones', async () => {
+  const setup = (list) => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : list), routes: { [GEO]: { body: spot }, [SKY]: () => ((flown += 1) === 1 ? { status: 503 } : { body: { current: { temperature_2m: 9 } } }) } })
+  let flown = 0
+  const unread = (id) => ({ id, name: id, unread: true, routes: [] })
+  const won = (await run(setup([service('down', SKY), service('up', SKY)]), { place: 'Tokyo', jobs: ['weather'] })).of('answer', 'weather')[0]
+  assert.deepEqual([won.service, won.tried], ['up', ['down: error 503']])
+  const lost = (await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [unread('u1'), unread('u2'), unread('u3'), unread('u4'), service('om', SKY)]), routes: { [GEO]: { body: spot }, [SKY]: { status: 503 } } }, { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0]
+  assert.equal(lost.tried[0], 'om: error 503')
+  assert.equal(lost.tried.length, 4)
 })

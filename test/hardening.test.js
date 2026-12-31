@@ -174,8 +174,10 @@ test('numbers are shown the way a person reads them', () => {
   const facts = { home: 'USD', amount: 5, spot: { countryCode: 'JP' } }
   const fx = (row) => PILOTS[FX].read([{ base: 'USD', quote: 'JPY', ...row }], facts)
   assert.equal(fx({ rate: 1e-320 }), null)
-  assert.equal(fx({ rate: 150, date: '9999-99-99' }).note, null)
-  assert.equal(fx({ rate: 150, date: '2026-12-30' }).note, 'Rate on 2026-12-30')
+  assert.equal(fx({ rate: 150, date: '9999-99-99' }), null)
+  assert.equal(fx({ rate: 150 }).note, null)
+  const today = new Date().toISOString().slice(0, 10)
+  assert.equal(fx({ rate: 150, date: today }).note, `Rate on ${today}`)
 })
 
 test('lists stay short, agree with their count and carry no hidden characters', () => {
