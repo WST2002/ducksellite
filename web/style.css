@@ -53,7 +53,7 @@ h1, label, summary, .row button { text-transform: uppercase; }
 .busy main button { opacity: .5; pointer-events: none; }
 #answers article:not(.none) { border-left-color: var(--good); }
 #answers article.calm { border-left-color: var(--line); }
-#answers .grounded { margin: 0; font-size: 13px; color: var(--dim); }
+#answers .grounded { margin: 0; padding: 6px 8px; font-size: 13px; color: var(--dim); background: rgba(10, 10, 11, .92); border-radius: 6px; }
 #answers .grounded button { padding: 3px 8px; font-size: 12px; background: transparent; color: var(--duck); border: 1px solid var(--line); }
 fieldset { margin: 12px 0 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 legend { padding: 0 0 6px; font-size: 13px; color: var(--dim); }

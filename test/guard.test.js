@@ -49,7 +49,7 @@ async function router(execute) {
     await new Agent({ produck: new Produck({ key: `only-${server.address().port}`, base: `http://127.0.0.1:${server.address().port}`, timeoutMs: 500, waitMs: 5, ...produck }), ...agent }).ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event))
     return events
   }
-  return { seen, ask, close: () => new Promise((resolve) => server.close(resolve)) }
+  return { seen, ask, port: server.address().port, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((resolve) => server.close(resolve)) }
 }
 
 test('one caller, everyone in a minute and everyone in a day each have their own cap', () => {
@@ -538,6 +538,19 @@ test('the time a call took is never negative when the system clock steps back', 
     assert.ok(Number.isInteger(took) && took >= 40 && took < 3000, String(took))
   } finally {
     Date.now = real
+    await land.close()
+  }
+})
+
+test('a busy service is not asked again after the visitor has left', async () => {
+  const land = await router((send) => setTimeout(() => send({ result: { status: 429 }, error: null }), 300))
+  let here = true
+  setTimeout(() => (here = false), 450)
+  try {
+    await new Agent({ produck: new Produck({ key: `only-${land.port}`, base: land.base, timeoutMs: 4000, waitMs: 400 }) }).ask({ place: 'Tokyo', jobs: ['weather'] }, () => {}, { alive: () => here })
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    assert.equal(land.seen.execute, 1)
+  } finally {
     await land.close()
   }
 })

@@ -335,6 +335,7 @@ async function ask(wanted, keepGrounded = false) {
   }
 }
 
+let soon
 const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
 const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), ...(chosen().includes('money') ? { amount: Number($('amount').value), currency: $('currency').value } : {}) })
 const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
@@ -344,7 +345,13 @@ for (const [id, label] of CREW.slice(1)) {
   const button = make('button', label)
   Object.assign(button, { type: 'button', value: id })
   button.setAttribute('aria-pressed', String(FIRST.includes(id)))
-  button.addEventListener('click', () => { button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true')); purse() })
+  button.addEventListener('click', () => {
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
+    purse()
+    // After an answer, changing what you want to know asks again about the same place, once the ticking stops.
+    clearTimeout(soon)
+    if (asked && $('place').value.trim() === asked.place) soon = setTimeout(() => { if (!busy && chosen().length && ($('amount').disabled || $('amount').checkValidity())) ask(wantedNow()) }, 900)
+  })
   $('jobs').append(button)
 }
 for (const code of HOMES) $('currency').append(Object.assign(make('option', code), { value: code }))
