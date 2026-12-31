@@ -117,15 +117,14 @@ let held = null
 
 function launch() {
   CREW.forEach((id, index) => {
-    const label = ''
     const duck = duckSatellite()
     const ring = new THREE.Group()
     ring.rotation.set(0.42, 0, 0.16)
     ring.add(duck)
     scene.add(ring)
-    const tag = make('div', label, 'tag')
+    const tag = make('div', '', 'tag')
     $('tags').append(tag)
-    ducks.set(id, { id, label, duck, tag, radius: 2.05, orbit: 2.05, size: 0.085, grow: 0.085, away: false, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
+    ducks.set(id, { id, label: '', duck, tag, radius: 2.05, orbit: 2.05, size: 0.085, grow: 0.085, away: false, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
     mark(id, 'idle')
   })
   $('count').textContent = 'A preflight check for the APIs your agent depends on'
@@ -432,7 +431,6 @@ $('probe').addEventListener('click', () => {
 // The recorded real run exists for the needs that have a second, paid service.
 const RECORDED = ['rate', 'stock', 'crypto', 'search', 'companies']
 const offer = () => ($('seen').hidden = !RECORDED.includes(need.id))
-$('needs').addEventListener('change', offer)
 $('needs').addEventListener('click', offer)
 offer()
 $('recorded').addEventListener('click', () => check({ need: need.id, recorded: true }))
