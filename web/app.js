@@ -1,10 +1,14 @@
 import * as THREE from './vendor/three.module.min.js'
 
-const IDEAS = ['Tokyo', 'Reykjavik', 'Nairobi', 'Zurich']
-const HOMES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD']
-const FIRST = ['weather', 'money', 'about']
-// One duck per job. The services behind each job are found through Produck when a question comes in.
-const CREW = [['place', 'Location'], ['weather', 'Weather'], ['money', 'Money'], ['about', 'About'], ['companies', 'Companies'], ['research', 'Research'], ['code', 'Open source']]
+// What a developer can check. The services behind each need are found through Produck when the ducks are sent.
+const NEEDS = [
+  { id: 'rate', label: 'Currency rate', sample: '1,000 INR in JPY' }, { id: 'stock', label: 'Stock quote', sample: 'AAPL' }, { id: 'crypto', label: 'Crypto price', sample: 'bitcoin in USD' },
+  { id: 'search', label: 'Web search', sample: 'What is the population of Tokyo?' }, { id: 'companies', label: 'Company lookup', sample: 'Infosys' }, { id: 'weather', label: 'Weather forecast', sample: 'Tokyo' },
+  { id: 'place', label: 'Find a place', sample: 'Tokyo' }, { id: 'about', label: 'Encyclopedia', sample: 'Tokyo' }, { id: 'research', label: 'Research papers', sample: 'Tokyo' },
+  { id: 'code', label: 'Code repositories', sample: 'Tokyo' }, { id: 'packages', label: 'Package vulnerabilities', sample: 'lodash 4.17.20' }
+]
+// One duck per service Produck lists for the need, up to five.
+const CREW = ['one', 'two', 'three', 'four', 'five']
 const SHADES = { idle: 0xffd84a, found: 0xffffff, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -117,7 +121,8 @@ let aim = null
 let held = null
 
 function launch() {
-  CREW.forEach(([id, label], index) => {
+  CREW.forEach((id, index) => {
+    const label = ''
     const duck = duckSatellite()
     const ring = new THREE.Group()
     ring.rotation.set(0.42, 0, 0.16)
@@ -128,7 +133,7 @@ function launch() {
     ducks.set(id, { id, label, duck, tag, radius: 2.05, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
     mark(id, 'idle')
   })
-  $('count').textContent = `${CREW.length} ducks, one per job · each service found through Produck`
+  $('count').textContent = 'A preflight check for the APIs your agent depends on'
   $('count').title = `Produck is a router that lets an agent find and call many services with one key`
 }
 
@@ -143,6 +148,7 @@ function mark(id, state, doing) {
   // On a narrow screen the colour of the tag tells the state; the service name is on the card below.
   sat.tag.textContent = doing && innerWidth >= 600 ? `${sat.label}: ${doing}` : sat.label
   sat.tag.className = `tag ${state}`
+  sat.tag.hidden = !sat.label
 }
 
 function beam(id) {
@@ -154,7 +160,7 @@ function beam(id) {
 }
 
 function reset() {
-  for (const id of ducks.keys()) mark(id, 'idle')
+  for (const sat of ducks.values()) { sat.label = ''; mark(sat.id, 'idle') }
   for (const { line } of beams.splice(0)) { scene.remove(line); line.geometry.dispose() }
   pin.visible = false
   spot = null
@@ -211,98 +217,91 @@ sky.addEventListener('wheel', (event) => { view.distance = Math.max(4.2, Math.mi
 const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' })
 const names = new Map()
 const nameOf = (id) => names.get(id) ?? id
-const labels = {}
-const grounded = new Map()
-let asked = null
+const seats = new Map()
 let busy = false
+let finished = false
+let need = NEEDS[0]
 
-function card(label, text, via, none, fixed, tried = [], left = []) {
-  const article = make('article', '', none ? 'none' : via ? '' : 'calm')
-  article.append(make('h2', label), make('p', text))
-  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried:'} ${tried.map((line) => (line.includes(': ') ? `${line.replace(': ', ' (')})` : line)).join(' · ')}`, 'note'))
-  if (left.length) article.append(make('p', `Left out by you: ${left.join(', ')}`, 'note'))
-  article.dataset.order = String(ORDER.indexOf(label))
-  if (via) {
-    const small = make('small', 'Answered by ')
-    small.append(make('b', via.name), make('span', ` · ${(via.ms / 1000).toFixed(1)} s`, 'took'))
-    if (via.note) article.append(make('p', via.note, 'note'))
-    article.append(small)
-    if (!fixed) {
-      const ground = make('button', `Try without ${via.name}`, 'ground')
-      ground.type = 'button'
-      ground.title = 'Ask again with this service left out, to see who answers instead'
-      ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
-      ground.disabled = busy
-      article.append(ground)
-      if (via.value) {
-        const second = make('button', 'Get a second opinion', 'second')
-        second.type = 'button'
-        second.title = 'Ask another service the same question and compare the two answers'
-        second.addEventListener('click', () => opinion(article, via, second))
-        second.disabled = busy
-        article.append(second)
-      }
-    }
-  }
-  // Cards keep the order of the ducks, whichever answer lands first.
-  const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
-  $('answers').insertBefore(article, later ?? null)
-  // On a small screen the first answer is brought into view as it lands, not when everything is finished.
-  if (busy && !shown && matchMedia('(max-width: 900px)').matches) { shown = true; $('answers').scrollIntoView({ block: 'start', behavior: 'auto' }) }
+const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
+const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['Other purpose', 'locked'] }
+const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
+const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')).join(', ') + (list.length > 4 ? '…' : '')
+
+// What the live reply looked like next to what the catalog declares for the route.
+function shapeLine(shape) {
+  if (shape.verdict === 'undeclared') return ['The catalog declares no reply shape for this route, so there is nothing to hold the reply against.', 'plain']
+  const counted = `${shape.present} of ${shape.declared} declared fields`
+  if (shape.verdict === 'match') return [`Reply matches the catalog: ${counted}.`, 'good']
+  if (shape.verdict === 'partly') return [`Reply mostly matches the catalog: ${counted}. Not in this reply: ${few(shape.missing)}.${shape.extra.length ? ` Not declared: ${few(shape.extra)}.` : ''}`, 'plain']
+  return [`Reply does not match the catalog: ${shape.wrong[0] ?? counted}.${shape.missing.length ? ` Declared but absent: ${few(shape.missing)}.` : ''}${shape.extra.length ? ` Sent instead: ${few(shape.extra)}.` : ''}`, 'bad']
 }
 
-const ORDER = ['Not sent', 'Stopped early', ...CREW.map(([, label]) => label)]
-const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
+function serviceCard(e) {
+  const sound = e.ok && e.shape.verdict !== 'drift' && e.answer !== false
+  const article = make('article', '', !e.flown ? 'calm' : sound ? '' : 'none')
+  const head = make('h2', e.name)
+  head.append(make('span', ACCESS[e.access][0], `badge ${ACCESS[e.access][1]}`))
+  article.append(head)
+  if (!e.flown) article.append(make('p', `Not flown: ${e.why}.`))
+  else if (!e.ok) article.append(make('p', `Flown, and it failed: ${e.why}.`))
+  else {
+    article.append(make('p', `Answered in ${seconds(e.ms)}.`))
+    const [line, tone] = shapeLine(e.shape)
+    article.append(make('p', line, `shape ${tone}`))
+    if (e.answer) article.append(make('p', `Its answer: ${e.answer}`, 'note'))
+    if (e.answer === false) article.append(make('p', 'The reply arrived, but it held no usable answer to the sample question.', 'shape bad'))
+  }
+  if (e.route) article.append(make('small', `${e.route}${e.proven ? ` · the catalog counts ${e.proven.toLocaleString('en-US')} good calls` : e.access === 'locked' ? '' : ' · the catalog counts no good call yet'}`))
+  article.dataset.order = String(e.access === 'none' ? 4 : !e.flown ? 3 : sound ? 1 : 2)
+  const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
+  if (later) later.before(article)
+  else $('answers').append(article)
+}
 
+function verdictCard(e) {
+  const article = make('article', '', 'verdict')
+  article.dataset.order = '0'
+  article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
+  for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
+  if (e.plan.length) {
+    const plan = JSON.stringify({ need: e.job, order: e.plan.map((step) => step.route) }, null, 2)
+    article.append(make('pre', plan))
+    const copy = make('button', 'Copy this order', 'ground')
+    copy.type = 'button'
+    copy.addEventListener('click', async () => { await navigator.clipboard?.writeText(plan).catch(() => {}); copy.textContent = 'Copied' })
+    article.append(copy)
+  }
+  const down = e.unflown.filter((each) => /credits/.test(each.why)).map((each) => each.name)
+  if (down.length) article.append(make('p', `${down.join(' and ')} ${down.length === 1 ? 'was' : 'were'} not flown because ${down.length === 1 ? 'it costs' : 'they cost'} credits. Tick "Also fly services that cost credits" to include ${down.length === 1 ? 'it' : 'them'}.`, 'note'))
+  $('answers').prepend(article)
+}
+
+const seatOf = (service) => seats.get(service)
 const SHOW = {
-  look: (e) => mark(e.job, 'found', 'asking Produck'),
-  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? 'Produck listed earlier' : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'no service'}`) },
-  skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
-  try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
-  fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
-  spot: (e) => { spot = onGlobe(e.lat, e.lon, 1.01); pin.position.copy(spot); pin.visible = true; aim = { lat: Math.max(-35, Math.min(30, e.lat)), lon: e.lon }; for (const { id } of ducks.values()) if (ducks.get(id).state === 'answer') beam(id) },
-  answer: (e) => { mark(e.job, 'answer', e.name); if (spot) beam(e.job); card(e.label, e.text, e, false, e.job === 'place' || !e.spare, e.tried ?? []); say(`${e.label} answered by ${e.name}`, 'answer') },
-  nobody: (e) => { mark(e.job, e.calm ? 'idle' : 'fail', e.calm ? '' : 'no answer'); card(e.label ?? labels[e.job] ?? e.job, e.why, null, !e.calm, false, e.tried ?? [], e.left ?? []); say(`${e.label ?? e.job}: ${e.why}`, e.calm ? '' : 'nobody') },
-  stopped: (e) => card('Not sent', e.why, null, true),
+  look: (e) => say(`${e.label}: asking Produck who can do this · sample: ${e.sample}`),
+  found: (e) => {
+    seats.clear()
+    const free = [...ducks.keys()]
+    for (const service of e.services) { names.set(service.id, service.name); const seat = free.shift(); if (seat) { seats.set(service.id, seat); ducks.get(seat).label = service.name; mark(seat, 'found') } }
+    for (const seat of free) { ducks.get(seat).label = ''; mark(seat, 'idle') }
+    say(`Produck lists ${e.services.map((service) => service.name).join(', ') || 'no service'}`)
+  },
+  try: (e) => { mark(seatOf(e.service), 'try', 'flying'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
+  checked: (e) => {
+    const sound = e.ok && e.shape.verdict !== 'drift' && e.answer !== false
+    mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail', !e.flown ? '' : sound ? seconds(e.ms) : 'not sound')
+    serviceCard(e)
+    say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · catalog: ${e.shape.verdict}`, !e.flown ? '' : sound ? 'answer' : 'fail')
+  },
+  verdict: (e) => { verdictCard(e); say(e.line, e.pick ? 'answer' : 'nobody') },
+  nobody: (e) => { notice('No check', e.why); say(e.why, 'nobody') },
+  stopped: (e) => notice('Not sent', e.why),
   done: (e) => { finished = true; $('tally').textContent = `${e.requests} ${e.requests === 1 ? 'call' : 'calls'} to Produck` }
 }
-
-const settle = () => { for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle') }
-// The same question to the next service Produck lists, and how far the two answers are apart.
-async function opinion(article, first, button) {
-  if (busy) return
-  lock(true)
-  button.remove()
-  const line = make('p', `Asking another service than ${first.name}…`, 'opinion')
-  article.append(line)
-  let other = null
-  let why = 'No other service could answer this right now'
-  try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...asked, jobs: [first.job], grounded: [...new Set([...grounded.keys(), first.service])] }) })
-    if (!response.ok) why = (await response.json().catch(() => ({}))).error ?? why
-    else {
-      for (const row of (await response.text()).split('\n').filter(Boolean)) {
-        const event = JSON.parse(row)
-        if (event.job !== first.job) continue
-        if (event.type === 'try') say(`${first.label}: second opinion from ${event.service}`, 'try')
-        if (event.type === 'answer') other = event
-        if (event.type === 'nobody') why = event.why
-      }
-    }
-  } catch {
-    why = 'The server could not be reached'
-  }
-  if (other?.value && other.value.unit === first.value.unit && first.value.n > 0 && other.value.n > 0) {
-    const apart = (Math.abs(other.value.n - first.value.n) / Math.max(other.value.n, first.value.n)) * 100
-    const shown = apart < 0.01 ? 'less than 0.01%' : `${apart.toFixed(2)}%`
-    line.textContent = `Second opinion from ${other.name}: ${other.text}. `
-    line.append(make('b', apart <= 1 ? `The two services agree (${shown} apart).` : `The two services differ by ${shown}.`, apart <= 1 ? 'agree' : 'differ'))
-    say(`${first.label}: ${first.name} and ${other.name} are ${shown} apart`, apart <= 1 ? 'answer' : 'fail')
-  } else {
-    line.textContent = other ? `Second opinion from ${other.name}: ${other.text}` : `No second opinion: ${why}`
-  }
-  lock(false)
-  purse()
+function notice(label, text) {
+  const article = make('article', '', 'none')
+  article.append(make('h2', label), make('p', text))
+  $('answers').prepend(article)
 }
 
 const lock = (on) => {
@@ -310,43 +309,24 @@ const lock = (on) => {
   document.body.classList.toggle('busy', on)
   for (const control of document.querySelectorAll('main button, main input, main select')) control.disabled = on
 }
-let finished = false
-let shown = false
 
-// One question at a time: the form is locked until the answer has finished streaming.
-async function ask(wanted, keepGrounded = false) {
+async function check() {
   if (busy) return
-  const focused = document.activeElement
   lock(true)
   finished = false
-  shown = false
-  if (!keepGrounded) grounded.clear()
-  asked = wanted
   reset()
   $('answers').replaceChildren()
   $('log').replaceChildren()
   $('tally').textContent = 'working…'
-  if (grounded.size) {
-    const row = make('p', `Asked without: ${[...grounded.values()].join(', ')}. `, 'grounded')
-    const free = make('button', 'Ask with every service')
-    free.type = 'button'
-    free.disabled = true
-    free.addEventListener('click', () => ask(asked))
-    row.append(free)
-    $('answers').append(row)
-  }
-  // The answers are below the form on a small screen, so the view goes there as soon as the ducks leave.
   const small = matchMedia('(max-width: 900px)').matches
-  const waiting = make('p', 'The ducks are out. Answers land here as they come back.', 'waiting')
-  $('answers').append(waiting)
   if (small) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
   let reached = false
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...wanted, grounded: [...grounded.keys()] }) })
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ need: need.id, paid: $('paid').checked }) })
     reached = true
     if (!response.ok) {
       finished = true
-      card('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.', null, true)
+      notice('Not sent', (await response.json().catch(() => ({}))).error ?? 'The server did not answer. Try again.')
       return
     }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -360,70 +340,35 @@ async function ask(wanted, keepGrounded = false) {
     }
     if (!finished) throw new Error('ended early')
   } catch {
-    settle()
-    card(reached ? 'Stopped early' : 'Not sent', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.', null, true)
+    notice(reached ? 'Stopped early' : 'Not sent', reached ? 'The connection dropped before every duck was back. Send them again.' : 'The server could not be reached. Check the connection and send the ducks again.')
   } finally {
+    for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle')
     lock(false)
-    purse()
     if ($('tally').textContent === 'working…') $('tally').textContent = ''
-    // Keyboard and screen-reader users continue from where they were, or from the answers if that control is gone.
-    waiting.remove()
-    if (!small && focused?.isConnected && focused !== document.body) focused.focus({ preventScroll: true })
-    else $('answers').focus({ preventScroll: true })
-    // On a small screen the form is scrolled away by now, so one button leads back to it.
-    const again = make('button', 'Ask about another place', 'again')
-    again.type = 'button'
-    again.addEventListener('click', () => { $('ask').scrollIntoView({ block: 'start' }); $('place').focus(); $('place').select() })
-    $('answers').append(again)
-    // The view was already brought here when the first answer landed; it is not moved again under the reader.
-    if (!shown && (small || $('answers').getBoundingClientRect().top > innerHeight - 80)) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    $('answers').focus({ preventScroll: true })
   }
 }
 
-let soon
-const chosen = () => [...document.querySelectorAll('#jobs button[aria-pressed="true"]')].map((button) => button.value)
-const wantedNow = () => ({ place: $('place').value.trim(), jobs: chosen(), ...(chosen().includes('money') ? { amount: Number($('amount').value), currency: $('currency').value } : {}) })
-const purse = () => { $('purse').hidden = !chosen().includes('money'); $('amount').disabled = $('purse').hidden }
-const refuse = (why) => { reset(); $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; card('Not sent', why, null, true); if (matchMedia('(max-width: 900px)').matches) $('answers').scrollIntoView({ block: 'start' }) }
-
-for (const [id, label] of CREW.slice(1)) {
-  const button = make('button', label)
-  Object.assign(button, { type: 'button', value: id })
-  button.setAttribute('aria-pressed', String(FIRST.includes(id)))
+for (const each of NEEDS) {
+  const button = make('button', each.label)
+  Object.assign(button, { type: 'button', value: each.id })
+  button.setAttribute('aria-pressed', String(each === need))
   button.addEventListener('click', () => {
-    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
-    purse()
-    // After an answer, changing what you want to know asks again about the same place, once the ticking stops.
-    clearTimeout(soon)
-    if (asked && $('place').value.trim() === asked.place) soon = setTimeout(() => { if (!busy && chosen().length && ($('amount').disabled || $('amount').checkValidity())) ask(wantedNow()) }, 900)
+    need = each
+    for (const other of $('needs').querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button))
+    $('sample').textContent = each.sample
   })
-  $('jobs').append(button)
+  $('needs').append(button)
 }
-for (const code of HOMES) $('currency').append(Object.assign(make('option', code), { value: code }))
-$('ask').addEventListener('submit', (event) => {
-  event.preventDefault()
-  if (!$('place').value.trim()) return refuse('Name a place, like Tokyo')
-  if (!chosen().length) return refuse('Tick at least one thing you need to know')
-  ask(wantedNow())
-})
-for (const idea of IDEAS) {
-  const chip = make('button', idea)
-  chip.type = 'button'
-  chip.addEventListener('click', () => {
-    // A budget the form will refuse is pointed out first, so the place and the cards never disagree.
-    if (!$('amount').disabled && !$('amount').checkValidity()) return $('amount').reportValidity()
-    $('place').value = idea
-    $('ask').requestSubmit()
-  })
-  $('ideas').append(chip)
-}
+$('sample').textContent = need.sample
+$('ask').addEventListener('submit', (event) => { event.preventDefault(); check() })
 
 try {
   const rings = await fetch('data/land.json').then((reply) => reply.json())
   earth.material = new THREE.MeshStandardMaterial({ map: paintEarth(rings), roughness: 0.85 })
   launch()
-  if (!renderer) $('count').textContent = 'The 3D view needs WebGL. Answers still work.'
+  if (!renderer) $('count').textContent = 'The 3D view needs WebGL. Checks still work.'
   else requestAnimationFrame(frame)
 } catch {
-  $('count').textContent = 'The orbit could not load. Answers still work.'
+  $('count').textContent = 'The orbit could not load. Checks still work.'
 }
