@@ -9,7 +9,7 @@ const NEEDS = [
 ]
 // One duck per service Produck lists for the need, up to five.
 const CREW = ['one', 'two', 'three', 'four', 'five']
-const SHADES = { care: 0xff9d2e, idle: 0xffd84a, found: 0xffe27a, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
+const SHADES = { part: 0xb7e36a, care: 0xff9d2e, idle: 0xffd84a, found: 0xffe27a, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -237,7 +237,7 @@ let need = NEEDS[0]
 let shown = null
 
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
-const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['Other purpose', 'locked'] }
+const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['No sample yet', 'locked'] }
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
 const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')).join(', ') + (list.length > 4 ? '…' : '')
 
@@ -245,12 +245,12 @@ const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')
 function shapeLine(shape) {
   if (shape.verdict === 'undeclared') return ['The catalog declares no reply shape for this route, so there is nothing to hold the reply against.', 'plain']
   const counted = `${shape.present} of ${shape.declared} declared fields`
-  if (shape.verdict === 'match') return [`Reply matches the catalog: all ${shape.declared} declared fields are there.`, 'good']
+  if (shape.verdict === 'match') return [`Reply matches the catalog: ${shape.declared === 1 ? 'the 1 declared field is' : `all ${shape.declared} declared fields are`} there.`, 'good']
   if (shape.verdict === 'partly') return [`Reply mostly matches the catalog: ${counted}. Not in this reply: ${few(shape.missing)}.${shape.extra.length ? ` Not declared: ${few(shape.extra)}.` : ''}`, 'plain']
   return [`Reply does not match the catalog: ${shape.wrong[0] ?? counted}.${shape.missing.length ? ` Declared but absent: ${few(shape.missing)}.` : ''}${shape.extra.length ? ` Sent instead: ${few(shape.extra)}.` : ''}`, 'bad']
 }
 
-const STATUS = { verified: ['Verified', 'good', ''], unverified: ['Unverified', 'warn', 'care'], 'schema mismatch': ['Schema mismatch', 'warn', 'care'], failed: ['Failed', 'bad', 'none'], 'not flown': ['Not flown', 'locked', 'calm'] }
+const STATUS = { verified: ['Verified', 'good', ''], 'partial match': ['Partial match', 'part', ''], unverified: ['Unverified', 'warn', 'care'], 'schema mismatch': ['Schema mismatch', 'warn', 'care'], failed: ['Failed', 'bad', 'none'], 'not flown': ['Not flown', 'locked', 'calm'] }
 function serviceCard(e) {
   const [word, tone, kind] = STATUS[e.status]
   const article = make('article', '', kind)
@@ -266,8 +266,8 @@ function serviceCard(e) {
     if (e.answer) article.append(make('p', `Its answer: ${e.answer}`, 'note'))
     if (e.answer === false) article.append(make('p', 'The reply arrived, but it held no usable answer to the sample question.', 'shape bad'))
   }
-  if (e.route) article.append(make('small', `${e.route}${e.proven ? ` · the catalog counts ${e.proven.toLocaleString('en-US')} good calls` : e.access === 'locked' ? '' : ' · the catalog counts no good call yet'}`))
-  article.dataset.order = String(e.access === 'none' ? 5 : { verified: 1, unverified: 2, 'schema mismatch': 2, failed: 3, 'not flown': 4 }[e.status])
+  if (e.route) article.append(make('small', `${e.route}${e.proven ? ` · the catalog counts ${e.proven.toLocaleString('en-US')} good calls` : ''}`))
+  article.dataset.order = String(e.access === 'none' ? 5 : { verified: 1, 'partial match': 1, unverified: 2, 'schema mismatch': 2, failed: 3, 'not flown': 4 }[e.status])
   const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
   if (later) later.before(article)
   else $('answers').append(article)
@@ -278,8 +278,8 @@ function verdictCard(e) {
   article.dataset.order = '0'
   article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
   if (e.why.length) { const list = make('ul', '', 'why'); for (const each of e.why) list.append(make('li', each)); article.append(list) }
-  if (e.pick) article.append(make('p', e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
-  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Code written from the catalog reads nothing.`, 'shape warn'))
+  if (e.pick) article.append(make('p', !e.plan.length ? 'Look at both answers yourself before you choose one.' : e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
+  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the live names.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
     const plan = JSON.stringify({ need: e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
@@ -315,8 +315,8 @@ const SHOW = {
   try: (e) => { mark(seatOf(e.service), 'try'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} is back` : `${nameOf(e.service)} stayed down`) },
   checked: (e) => {
-    const sound = e.status === 'verified' || e.status === 'unverified' || e.status === 'schema mismatch'
-    mark(seatOf(e.service), !e.flown ? 'idle' : e.status === 'verified' ? 'answer' : sound ? 'care' : 'fail')
+    const sound = ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(e.status)
+    mark(seatOf(e.service), !e.flown ? 'idle' : e.status === 'verified' ? 'answer' : e.status === 'partial match' ? 'part' : sound ? 'care' : 'fail')
     // A duck whose service cannot do this job, or failed it, leaves the orbit. One that only waits for credits stays.
     if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1200)
     serviceCard(e)
@@ -342,6 +342,7 @@ const lock = (on) => {
 async function check() {
   if (busy) return
   lock(true)
+  $('what').open = false
   shown = need.id
   finished = false
   reset()

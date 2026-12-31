@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ducksellite: know a place before you go</title>
-<meta name="description" content="Name a place and watch one duck per job find a service for it through Produck, live: weather, your budget in local money, and more.">
+<title>Ducksellite: send a duck first</title>
+<meta name="description" content="A preflight check for the APIs your agent depends on: every service Produck lists is tested once with the same sample, and each live reply is compared with the catalog.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,7 +17,8 @@
   <p id="count">Loading the orbit…</p>
 </header>
 <main>
-  <section id="what" aria-label="What this is">
+  <details id="what" open>
+    <summary>What is this?</summary>
     <p><b>Why we built this.</b> Our own agent broke while we were building it. The catalog said an API sends a field called <code>symbol</code>. The live API sent <code>currency_pair</code>. Nothing crashed. The agent just had no answer.</p>
     <p><b>So now we send a duck first.</b> Before your code depends on an API:</p>
     <ol>
@@ -25,7 +26,7 @@
       <li>One duck tests every service Produck lists for it, with the same sample question.</li>
       <li>You get a decision: which service to use, which to keep as backup, and where a live reply is different from the catalog.</li>
     </ol>
-  </section>
+  </details>
   <form id="ask">
     <fieldset id="needs"><legend>What does your agent need?</legend></fieldset>
     <p id="asks">Every service is asked the same sample: <b id="sample"></b></p>

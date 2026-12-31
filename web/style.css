@@ -129,3 +129,7 @@ main :disabled { opacity: .5; cursor: wait; }
 #answers .why { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
 #answers .why li + li { margin-top: 4px; }
 #what code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: rgba(255,255,255,.08); padding: 0 4px; border-radius: 3px; } #what p + p { margin-top: 8px; }
+.tag.part { color: #14240a; background: #b7e36a; border-color: #b7e36a; }
+#answers h2 .badge.state.part { color: #b7e36a; border-color: #b7e36a; }
+#what summary { cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#what[open] summary { margin-bottom: 8px; }
