@@ -337,6 +337,7 @@ const lock = (on) => {
 }
 
 async function check(own = null) {
+  replayed = false
   if (busy) return
   lock(true)
   $('what').open = false
@@ -408,6 +409,8 @@ try {
 }
 
 // A route of the developer's own, with their own request.
+// Enter in the route box tests that route. It never starts the check of the chosen need, which could cost credits.
+$('route').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); $('probe').click() } })
 $('probe').addEventListener('click', () => {
   if (busy) return
   const route = $('route').value.trim()
