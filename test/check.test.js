@@ -56,7 +56,7 @@ test('a check without paid services flies only the free one and says why the oth
   const [verdict] = of('verdict')
   assert.equal(verdict.pick, 'frankfurter')
   assert.equal(verdict.backup, null)
-  assert.equal(verdict.line, 'Depend on Frankfurter. There is no fallback yet: the other service that can answer this costs credits and was not tested.')
+  assert.equal(verdict.line, 'Use Frankfurter. There is no fallback yet: the other service that can answer this costs credits and was not tested.')
 })
 
 test('with paid services the second one is flown, compared with the catalog and with the first', async () => {
@@ -68,7 +68,7 @@ test('with paid services the second one is flown, compared with the catalog and 
   const [verdict] = of('verdict')
   assert.deepEqual([verdict.pick, verdict.backup], ['frankfurter', 'twelve-data'])
   assert.ok(verdict.apart < 0.1)
-  assert.match(verdict.line, /^Depend on Frankfurter\. Fall back to Twelve Data: it answered the same question within/)
+  assert.match(verdict.line, /^Use Frankfurter first\. Fall back to Twelve Data: it answered the same question within/)
   assert.deepEqual(verdict.plan, [{ service: 'frankfurter', route: FX, status: 'verified' }, { service: 'twelve-data', route: TWELVE, status: 'partial match' }])
   assert.match(verdict.why[0], /^Use first: Frankfurter: its reply fits the catalog \(4 of 4 fields\); it answered the sample \(1,000 INR = 1,700 JPY\) in \d+ ms\.$/)
   assert.match(verdict.why[1], /^Backup: Twelve Data: its reply fits the catalog in part \(2 of 3 fields\); it answered the sample .* in \d+ ms; its answer is [\d.]+% from the first\.$/)
@@ -141,7 +141,7 @@ test('real replies: a quote sent under other field names than the catalog declar
   assert.equal(finnhub.shape.verdict, 'drift')
   assert.equal(finnhub.answer, 'AAPL = 339.98 USD')
   const verdict = decide([finnhub, twelve])
-  assert.equal(verdict.line, 'Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
+  assert.equal(verdict.line, 'Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
   assert.deepEqual(verdict.plan, [{ service: 'twelve-data', route: 'twelve-data:get:/price', status: 'verified' }, { service: 'finnhub', route: 'finnhub:get:/quote', status: 'schema mismatch', readLive: true }])
   assert.equal(verdict.why[1], 'Backup: Finnhub: its reply does not fit the catalog (0 of 7 fields), so read it by its live field names; it answered the sample (AAPL = 339.98 USD) in 3328 ms; its answer is 0.05% from the first.')
   assert.deepEqual(verdict.care, [{ name: 'Finnhub', declared: ['c', 'd', 'h', 'l'], sent: ['change', 'current_price', 'high_price', 'low_price'] }])
@@ -226,12 +226,12 @@ test('your own route: a route or request that is not well formed is refused befo
 
 test('the recorded real run is judged by the same code as a live one, and sends nothing', () => {
   const lines = Object.fromEntries(recordedNeeds.map((need) => { const events = []; replay(need, (event) => events.push(event)); assert.equal(events.at(-1).requests, 0); return [need, events.find((event) => event.type === 'verdict')] }))
-  assert.equal(lines.stock.line, 'Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
-  assert.equal(lines.rate.line, 'Depend on Frankfurter. Fall back to Twelve Data: it answered the same question within 0.267%.')
+  assert.equal(lines.stock.line, 'Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
+  assert.equal(lines.rate.line, 'Use Frankfurter first. Fall back to Twelve Data: it answered the same question within 0.267%.')
   assert.deepEqual(lines.rate.care, [{ name: 'Twelve Data', declared: ['symbol'], sent: ['currency_pair'] }])
-  assert.equal(lines.crypto.line, 'Depend on Twelve Data. Fall back to CoinGecko: it answered the same question within 0.257%.')
-  assert.equal(lines.companies.line, 'Depend on GLEIF. Fall back to CompanyEnrich, read by the field names it really sends: it answered the same sample.')
-  assert.equal(lines.search.line, 'Depend on Tavily. Fall back to Exa: it answered the same sample.')
+  assert.equal(lines.crypto.line, 'Use Twelve Data first. Fall back to CoinGecko: it answered the same question within 0.257%.')
+  assert.equal(lines.companies.line, 'Use GLEIF first. Fall back to CompanyEnrich, read by the field names it really sends: it answered the same sample.')
+  assert.equal(lines.search.line, 'Use Tavily first. Fall back to Exa: it answered the same sample.')
   assert.equal(lines.stock.recorded, '2026-12-31T08:25Z')
   const none = []
   replay('weather', (event) => none.push(event))

@@ -54,8 +54,9 @@ export default async function ask(request, response) {
   if (!probing && !checkOf(input.need)) return refuse(400, 'Choose what to check')
   const full = limiter.refusal(caller(request))
   if (full) return refuse(429, full)
+  const replaying = !probing && input.recorded === true
   try {
-    agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
+    if (!replaying) agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
   } catch {
     return refuse(500, 'This server has no PRODUCK_API_KEY yet')
   }
@@ -64,8 +65,8 @@ export default async function ask(request, response) {
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   // Services that cost credits are flown only when the server allows it and the visitor asked for it.
   const send = (event) => open && response.write(`${JSON.stringify(event)}\n`)
-  if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
-  else if (input.recorded === true) replay(input.need, send)
+  if (replaying) replay(input.need, send)
+  else if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
   else await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
   response.end()
 }

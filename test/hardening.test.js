@@ -127,7 +127,7 @@ test('the MCP tool answers through the router and names what it did not fly', as
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"need":"weather"}}}'], { PRODUCK_MCP_URL: land.base })
     const lines = replies[0].result.content[0].text.split('\n')
     assert.equal(lines[0], 'Weather forecast, sample: Tokyo')
-    assert.equal(lines[1], 'Depend on open-meteo. There is no fallback yet: no second service gave a sound reply.')
+    assert.equal(lines[1], 'Use open-meteo. There is no fallback yet: no second service gave a usable reply.')
     assert.match(lines.at(-1), /^- open-meteo \(open-meteo:get:\/v1\/forecast\) \[unverified\]: answered in \d+ ms; catalog declares no reply shape; answer: 9°C now$/)
     assert.equal(lines.at(-2), '- other [not flown]: not flown, Produck lists it for this need, but this check carries no sample request for any of its routes')
     assert.equal(replies[0].result.isError, false)
@@ -206,7 +206,7 @@ test('the MCP tool does not call a correct reply an error, and does not run a ca
     const { replies } = await mcp([call({}), call({ id: 1 }), '[]'], { PRODUCK_MCP_URL: land.base })
     const made = replies.find((reply) => reply.id === 1).result
     assert.equal(made.isError, false)
-    assert.match(made.content[0].text, /^Currency rate, sample: 1,000 INR in JPY\nDepend on frankfurter\./)
+    assert.match(made.content[0].text, /^Currency rate, sample: 1,000 INR in JPY\nUse frankfurter\./)
     assert.match(made.content[0].text, /answer: 1,000 INR = 1,700 JPY$/)
     assert.equal(replies.filter((reply) => reply.error?.code === -32600).length, 1)
     assert.equal(replies.length, 2)
@@ -232,7 +232,7 @@ test('no more than five services are flown for one check', async () => {
   assert.deepEqual(of('try').map((event) => event.service).sort(), ['a', 'b', 'c', 'd', 'e'])
   assert.equal(seen.filter((hit) => hit.route_id === SKY).length, 5)
   assert.equal(of('checked').length, 5)
-  assert.equal(of('verdict')[0].line, 'Depend on none of these yet: no service gave a sound reply.')
+  assert.equal(of('verdict')[0].line, 'Use none of these yet: no service gave a usable reply.')
 })
 
 test('a service whose routes could not be read is named so, and the list is asked again', async () => {
@@ -481,7 +481,7 @@ test('the MCP reply keeps one order: the decision, the order to use, the reasons
   try {
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"need":"rate","include_paid":true}}}'], { PRODUCK_MCP_URL: land.base, ALLOW_PAID: '1' })
     const lines = replies[0].result.content[0].text.split('\n')
-    assert.deepEqual(lines.slice(0, 5), ['Currency rate, sample: 1,000 INR in JPY', 'Depend on frankfurter. There is no fallback yet: no second service gave a sound reply.', 'Order to use:', '1. frankfurter:get:/rates', 'Why:'])
+    assert.deepEqual(lines.slice(0, 5), ['Currency rate, sample: 1,000 INR in JPY', 'Use frankfurter. There is no fallback yet: no second service gave a usable reply.', 'Order to use:', '1. frankfurter:get:/rates', 'Why:'])
     assert.match(lines[5], /^- Use first: frankfurter: the catalog does not say what its reply looks like, so that could not be checked; it answered the sample \(1,000 INR = 1,700 JPY\) in \d+ ms\.$/)
     assert.match(lines[6], /^- How the order is chosen: /)
     assert.equal(lines[7], 'Avoid twelve-data: error 503.')

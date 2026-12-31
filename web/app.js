@@ -277,19 +277,20 @@ function verdictCard(e) {
   $('answers').prepend(article)
 }
 
+const ACCESS_WORD = { public: 'free', instant: 'costs credits', locked: 'needs own key' }
 const PACE = { look: 450, found: 1100, checked: 350, landed: 120 }
 const seatOf = (service) => seats.get(service)
 const fly = (seat) => { const sat = ducks.get(seat); if (!sat) return; Object.assign(sat, { away: true, orbit: 9, grow: 0 }); sat.tag.hidden = true }
 const SHOW = {
-  look: (e) => { for (const sat of ducks.values()) { Object.assign(sat, { away: false, orbit: 1.02, grow: 0 }); sat.tag.hidden = true } say(`${e.label}: asking Produck who can do this · sample: ${e.sample}`) },
+  look: (e) => { for (const sat of ducks.values()) { Object.assign(sat, { away: false, orbit: 1.02, grow: 0 }); sat.tag.hidden = true } say(`Produck search · who can do "${e.label}"? · sample: ${e.sample}`) },
   found: (e) => {
     seats.clear()
     const free = [...ducks.keys()]
     for (const service of e.services) { names.set(service.id, service.name); const seat = free.shift(); if (seat) { seats.set(service.id, seat); const sat = ducks.get(seat); Object.assign(sat, { label: service.name, away: false, orbit: 2.05, radius: 1.02, size: 0 }); mark(seat, 'found') } }
     for (const seat of free) fly(seat)
-    say(`Produck lists ${e.services.map((service) => service.name).join(', ') || 'no service'}`)
+    say(e.services.length ? `Produck search lists ${e.services.map((service) => `${service.name}${ACCESS_WORD[service.access] ? ` (${ACCESS_WORD[service.access]})` : ''}`).join(', ')}` : 'Produck search lists no service')
   },
-  try: (e) => { mark(seatOf(e.service), 'try'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
+  try: (e) => { mark(seatOf(e.service), 'try'); say(`Produck execute · ${e.route}`) },
   landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} is back` : `${nameOf(e.service)} stayed down`) },
   checked: (e) => {
     const sound = ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(e.status)

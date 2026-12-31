@@ -18,7 +18,7 @@ So now we send a duck first.
 
 Pick what your agent needs and send the ducks. A few seconds later you get a decision, not a report:
 
-> **Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.**
+> **Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.**
 
 1. **Produck lists who can do the job.** Which services exist is not hardcoded: Produck's `search` lists them when you ask. Ducksellite carries a sample request for 16 routes; a listed service without one is shown with that reason, and not tested.
 2. **Every service gets the same sample question**, once, through Produck's `execute`.
@@ -81,7 +81,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-132 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+103 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -146,7 +146,7 @@ The tool is `preflight`, with the fields `need` and `include_paid`, or `route` a
 
 ```
 Stock quote, sample: AAPL
-Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.
+Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.
 Order to use:
 1. twelve-data:get:/price
 2. finnhub:get:/quote (read by its live field names, not the catalog ones)
