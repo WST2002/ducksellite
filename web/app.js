@@ -307,7 +307,7 @@ const SHOW = {
     const free = [...ducks.keys()]
     for (const service of e.services) { names.set(service.id, service.name); const seat = free.shift(); if (seat) { seats.set(service.id, seat); const sat = ducks.get(seat); Object.assign(sat, { label: service.name, away: false, orbit: 2.05, radius: 1.02, size: 0 }); mark(seat, 'found') } }
     for (const seat of free) fly(seat)
-    say(e.services.length ? `Produck search lists ${e.services.map((service) => `${service.name}${ACCESS_WORD[service.access] ? ` (${ACCESS_WORD[service.access]})` : ''}`).join(', ')}` : 'Produck search lists no service')
+    if (e.job !== 'route') say(e.services.length ? `Produck search lists ${e.services.map((service) => `${service.name}${ACCESS_WORD[service.access] ? ` (${ACCESS_WORD[service.access]})` : ''}`).join(', ')}` : 'Produck search lists no service')
   },
   try: (e) => { mark(seatOf(e.service), 'try'); say(`Produck execute · ${e.route}`) },
   landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} replied` : `${nameOf(e.service)} was not tested`) },
