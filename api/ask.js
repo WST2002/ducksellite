@@ -54,12 +54,12 @@ export default async function ask(request, response) {
   try {
     input = await bodyOf(request)
   } catch {
-    return refuse(400, 'That question could not be read. Keep the place to 60 characters or fewer')
+    return refuse(400, 'That request could not be read. Send JSON such as {"need":"rate"}')
   }
   // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
   // after the settings file has been loaded.
   limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
-  const checking = typeof input.need === 'string'
+  const checking = input.need !== undefined
   const problem = checking ? (checkOf(input.need) ? null : 'Choose what to check') : problemWith(input)
   if (problem) return refuse(400, problem)
   const full = limiter.refusal(caller(request))

@@ -282,7 +282,12 @@ function verdictCard(e) {
     article.append(make('pre', plan))
     const copy = make('button', 'Copy this order', 'ground')
     copy.type = 'button'
-    copy.addEventListener('click', async () => { await navigator.clipboard?.writeText(plan).catch(() => {}); copy.textContent = 'Copied' })
+    // Without clipboard access the order is selected instead, so the button never claims a copy that did not happen.
+    copy.addEventListener('click', async () => {
+      const done = navigator.clipboard ? await navigator.clipboard.writeText(plan).then(() => true, () => false) : false
+      if (!done) getSelection().selectAllChildren(article.querySelector('pre'))
+      copy.textContent = done ? 'Copied' : 'Selected: press Ctrl+C'
+    })
     article.append(copy)
   }
   const down = e.unflown.filter((each) => /credits/.test(each.why)).map((each) => each.name)
