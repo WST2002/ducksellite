@@ -1,0 +1,141 @@
+{
+ "frankfurter:get:/rates": [
+  {
+   "date": "2026-12-31",
+   "base": "INR",
+   "quote": "JPY",
+   "rate": 1.7384
+  }
+ ],
+ "twelve-data:get:/exchange_rate": {
+  "currency_pair": "INR/JPY",
+  "rate": 1.73375,
+  "timestamp": 1798704960
+ },
+ "twelve-data:get:/price": {
+  "price": "339.81000"
+ },
+ "finnhub:get:/quote": {
+  "change": -3.42,
+  "current_price": 339.98,
+  "high_price": 343.18,
+  "low_price": 338.12,
+  "open_price": 342.28,
+  "percent_change": -0.9959,
+  "previous_close": 343.4,
+  "symbol": "AAPL",
+  "timestamp": 1798664400
+ },
+ "coingecko:get:/simple/price": {
+  "bitcoin": {
+   "usd": 51024
+  }
+ },
+ "twelve-data:get:/price#btc": {
+  "price": "51155.69"
+ },
+ "exa:post:/search": {
+  "requestId": "9aa9247536ff2e5e193ebfadd1f97e7d",
+  "resolvedSearchType": "",
+  "results": [
+   {
+    "author": "Tokyo Metropolitan Government",
+    "id": "https://www.english.metro.tokyo.lg.jp/documents/d/english/tokyo-city-profile-and-government_fy2025-edition",
+    "title": "TOKYO City Profile and Government_FY2025 edition",
+    "url": "https://www.english.metro.tokyo.lg.jp/documents/d/english/tokyo-city-profile-and-government_fy2025-edition"
+   },
+   {
+    "id": "https://www.english.metro.tokyo.lg.jp/documents/d/english/13_tokyo-basics-pdf",
+    "title": "Tokyo Basics",
+    "url": "https://www.english.metro.tokyo.lg.jp/documents/d/english/13_tokyo-basics-pdf"
+   }
+  ],
+  "searchTime": 179
+ },
+ "tavily:post:/search": {
+  "answer": null,
+  "follow_up_questions": null,
+  "images": [],
+  "query": "What is the population of Tokyo?",
+  "request_id": "3c2e8701-7443-4ece-8485-7710ff03a42d",
+  "response_time": 0.48,
+  "results": [
+   {
+    "content": "Population – 37.8 million residents (2015)\n\nAs of October 1, 2011, the population of Tokyo is estimated to be 13.189 mil",
+    "id": "218199-00",
+    "score": 0.84530497,
+    "title": "Population Characteristics - Tokyo - The megacity",
+    "url": "https://tokyomegacity2.weebly.com/population-characteristics.html"
+   },
+   {
+    "content": "# About Tokyo\nTokyo is a megacity located in Japan, in the Tokyo region. According to the latest available data (2026), ",
+    "id": "25cdb0-01",
+    "score": 0.84038997,
+    "title": "Tokyo Population 2026 — 14,264,798 People | Growth & Area",
+    "url": "https://citypopulationdata.com/city/tokyo-japan"
+   }
+  ]
+ },
+ "gleif:get:/lei-records": {
+  "data": [
+   {
+    "id": "335800HWLDZ2FK9YPU34",
+    "type": "lei-records",
+    "attributes": {
+     "lei": "335800HWLDZ2FK9YPU34",
+     "entity": {
+      "legalName": {
+       "name": "VRR MINING SERVICES",
+       "language": "en"
+      }
+     }
+    }
+   },
+   {
+    "id": "984500ZBCG1479D6A424",
+    "type": "lei-records",
+    "attributes": {
+     "lei": "984500ZBCG1479D6A424",
+     "entity": {
+      "legalName": {
+       "name": "INFOSYS LIMITED EMPLOYEES GRATUITY FUND TRUST",
+       "language": "en"
+      }
+     }
+    }
+   },
+   {
+    "id": "9845004713EDFEE5B742",
+    "type": "lei-records",
+    "attributes": {
+     "lei": "9845004713EDFEE5B742",
+     "entity": {
+      "legalName": {
+       "name": "INFOSYS EMPLOYEE WELFARE TRUST",
+       "language": "en"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "companyenrich:get:/v2/companies/autocomplete": {
+  "companies": [
+   {
+    "domain": "infosys.com",
+    "logo_url": null,
+    "name": "Infosys"
+   },
+   {
+    "domain": "infosystemsinc.com",
+    "logo_url": null,
+    "name": "InfoSystems"
+   },
+   {
+    "domain": "infosysta.com",
+    "logo_url": null,
+    "name": "Infosysta"
+   }
+  ]
+ }
+}

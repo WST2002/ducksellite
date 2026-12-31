@@ -4,6 +4,8 @@ import { Agent, decide } from '../lib/agent.js'
 import { Produck } from '../lib/produck.js'
 import { compare } from '../lib/contract.js'
 import { world } from '../support/world.js'
+import { checkOf } from '../lib/checks.js'
+import { readFileSync } from 'node:fs'
 
 const FX = 'frankfurter:get:/rates'
 const TWELVE = 'twelve-data:get:/exchange_rate'
@@ -87,4 +89,34 @@ test('an unknown check is refused before anything is sent, and no sound reply me
   assert.equal(none.of('stopped').length, 1)
   assert.equal(none.seen.length, 0)
   assert.equal(decide([]).line, 'Depend on none of these yet: no service gave a sound reply.')
+})
+
+// Replies kept from one real run on 31 Dec 2026, trimmed. The declared shapes are the ones the catalog gave that day.
+const live = JSON.parse(readFileSync(new URL('./live-replies.json', import.meta.url), 'utf8'))
+const flown = (name, route, body, shape, need, ms) => {
+  const answer = checkOf(need).read(body)
+  return { service: route.split(':')[0], name, route, flown: true, ok: true, ms, shape: compare(shape, body), answer: answer ? answer.text : false, value: answer?.value ?? null }
+}
+
+test('real replies: a quote sent under other field names than the catalog declares is a fallback only by its live names', () => {
+  const declared = { type: 'object', properties: { c: number, d: number, h: number, l: number, o: number, dp: number, pc: number } }
+  const finnhub = flown('Finnhub', 'finnhub:get:/quote', live['finnhub:get:/quote'], declared, 'stock', 3328)
+  const twelve = flown('Twelve Data', 'twelve-data:get:/price', live['twelve-data:get:/price'], { type: 'object', properties: { price: text } }, 'stock', 2715)
+  assert.equal(finnhub.shape.verdict, 'drift')
+  assert.equal(finnhub.answer, 'AAPL = 339.98 USD')
+  const verdict = decide([finnhub, twelve])
+  assert.equal(verdict.line, 'Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
+  assert.deepEqual(verdict.plan, [{ service: 'twelve-data', route: 'twelve-data:get:/price' }, { service: 'finnhub', route: 'finnhub:get:/quote', readLive: true }])
+  assert.deepEqual(verdict.care, [{ name: 'Finnhub', declared: ['c', 'd', 'h', 'l'], sent: ['change', 'current_price', 'high_price', 'low_price'] }])
+  assert.deepEqual(verdict.avoid, [])
+})
+
+test('real replies: search and company replies are read for a usable answer, and an empty one is not sound', () => {
+  assert.match(checkOf('search').read(live['tavily:post:/search']).text, /^\d results?, first: /)
+  assert.match(checkOf('search').read(live['exa:post:/search']).text, /^\d results?, first: /)
+  assert.match(checkOf('companies').read(live['companyenrich:get:/v2/companies/autocomplete']).text, /^Found Infosys/)
+  assert.match(checkOf('companies').read(live['gleif:get:/lei-records']).text, /^Found INFOSYS/)
+  assert.equal(checkOf('crypto').read(live['twelve-data:get:/price#btc']).value.n, 51155.69)
+  for (const empty of [{}, null, { results: [] }, { results: [{ url: 'javascript:alert(1)', title: 'x' }] }]) assert.equal(checkOf('search').read(empty), null)
+  for (const empty of [{}, { companies: [{ name: 'Other Ltd' }] }, { price: '0' }, { price: 'abc' }]) { assert.equal(checkOf('companies').read(empty), null); assert.equal(checkOf('stock').read(empty), null) }
 })

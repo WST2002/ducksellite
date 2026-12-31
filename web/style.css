@@ -114,3 +114,5 @@ main :disabled { opacity: .5; cursor: wait; }
 #answers article.verdict .line { font-size: 16px; font-weight: 600; }
 #answers article.verdict pre { margin: 8px 0 0; padding: 8px; font-size: 12px; background: rgba(255, 255, 255, .06); border-radius: 4px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 #answers article small { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+#answers .shape.warn { color: var(--duck); }
+#answers article.care { border-left: 3px solid var(--duck); }

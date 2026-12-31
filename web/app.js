@@ -237,8 +237,8 @@ function shapeLine(shape) {
 }
 
 function serviceCard(e) {
-  const sound = e.ok && e.shape.verdict !== 'drift' && e.answer !== false
-  const article = make('article', '', !e.flown ? 'calm' : sound ? '' : 'none')
+  const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
+  const article = make('article', '', !e.flown ? 'calm' : sound ? (e.shape.verdict === 'drift' ? 'care' : '') : 'none')
   const head = make('h2', e.name)
   head.append(make('span', ACCESS[e.access][0], `badge ${ACCESS[e.access][1]}`))
   article.append(head)
@@ -262,9 +262,10 @@ function verdictCard(e) {
   const article = make('article', '', 'verdict')
   article.dataset.order = '0'
   article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
+  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Code written from the catalog reads nothing.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
-    const plan = JSON.stringify({ need: e.job, order: e.plan.map((step) => step.route) }, null, 2)
+    const plan = JSON.stringify({ need: e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
     article.append(make('pre', plan))
     const copy = make('button', 'Copy this order', 'ground')
     copy.type = 'button'
@@ -288,7 +289,7 @@ const SHOW = {
   },
   try: (e) => { mark(seatOf(e.service), 'try', 'flying'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   checked: (e) => {
-    const sound = e.ok && e.shape.verdict !== 'drift' && e.answer !== false
+    const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
     mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail', !e.flown ? '' : sound ? seconds(e.ms) : 'not sound')
     serviceCard(e)
     say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · catalog: ${e.shape.verdict}`, !e.flown ? '' : sound ? 'answer' : 'fail')
