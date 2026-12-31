@@ -1,7 +1,7 @@
 {
   "name": "ducksellite",
   "version": "0.1.0",
-  "description": "Know a place before you go: one duck per job finds a service for it through Produck and shows which one answered, live.",
+  "description": "Send a duck first: a preflight check for the APIs your agent depends on. Services found through Produck, each flown once, every live reply held against the catalog.",
   "type": "module",
   "license": "MIT",
   "engines": {
