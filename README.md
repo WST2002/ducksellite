@@ -4,13 +4,17 @@
 
 ![Ducksellite: the catalog says one thing, the real reply says another. Send a duck first.](docs/poster.png)
 
-## Why we built it
+## The problem
 
-Our own agent broke while we were building it.
+An agent picks an API by reading its catalog entry. The entry says which fields the reply has, and the agent's code is written for those fields.
 
-It needed a currency rate. We read the catalog, saw that the route returns a field called `symbol`, and wrote code for that. The live API sent `currency_pair` instead. Nothing crashed. The agent simply had no answer, and we lost time finding out why.
+Sometimes the real reply uses other names.
 
-The same thing can happen in other ways: a service is down today, it needs a key you do not have, or two services give different numbers for the same question. You only find out after your code already depends on them.
+It happened to us while building this. Our agent needed a currency rate. The catalog said the reply has a field called `symbol`. The real reply sent `currency_pair`. The call succeeded, the code was correct for the catalog, and the agent still had no answer. No error said where to look.
+
+The difference is one field name. The effect is an agent that returns nothing.
+
+It was not one route. In one real run, 7 routes had a reply shape in the catalog, and only 2 replies matched it in full.
 
 So now we send a duck first.
 
@@ -155,6 +159,19 @@ Order to use:
 1. twelve-data:get:/price
 2. finnhub:get:/quote (read by its live field names, not the catalog ones)
 ```
+
+## Why a small check makes a big difference
+
+What Ducksellite looks for is small: one field under another name, one missing input, two prices a little apart. It is easy to miss, because nothing fails loudly. The call succeeds and the code runs.
+
+What changes for someone building an agent:
+
+- **You find the gap before you write code, not after.** One check takes a few seconds and names the exact field.
+- **You get a decision, not a report.** Which service to use first, which one to fall back to and what to avoid, as text and as data your agent can read.
+- **The fallback is tested with the same question.** When the first service fails, your agent moves to one that gave the same answer. In the stock run the two prices were within 0.05%.
+- **Your agent can run the check itself.** `preflight` is an MCP tool, so a coding agent can call it before it writes code against a route.
+- **It works for any route in Produck's catalog**, not only the eleven built-in needs.
+- **It is careful with credits.** Free services are tested for free, a paid one only when you tick the box, and the recorded run shows a full comparison without sending anything.
 
 ## What is inside
 
