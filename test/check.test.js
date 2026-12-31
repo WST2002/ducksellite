@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Agent, decide } from '../lib/agent.js'
+import { Agent, decide, replay, recordedNeeds } from '../lib/agent.js'
 import { Produck } from '../lib/produck.js'
 import { compare } from '../lib/contract.js'
 import { world } from '../support/world.js'
@@ -222,4 +222,18 @@ test('your own route: a route or request that is not well formed is refused befo
     assert.equal(run.of('stopped').length, 1, JSON.stringify(input))
     assert.equal(run.seen.length, 0)
   }
+})
+
+test('the recorded real run is judged by the same code as a live one, and sends nothing', () => {
+  const lines = Object.fromEntries(recordedNeeds.map((need) => { const events = []; replay(need, (event) => events.push(event)); assert.equal(events.at(-1).requests, 0); return [need, events.find((event) => event.type === 'verdict')] }))
+  assert.equal(lines.stock.line, 'Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
+  assert.equal(lines.rate.line, 'Depend on Frankfurter. Fall back to Twelve Data: it answered the same question within 0.267%.')
+  assert.deepEqual(lines.rate.care, [{ name: 'Twelve Data', declared: ['symbol'], sent: ['currency_pair'] }])
+  assert.equal(lines.crypto.line, 'Depend on Twelve Data. Fall back to CoinGecko: it answered the same question within 0.257%.')
+  assert.equal(lines.companies.line, 'Depend on GLEIF. Fall back to CompanyEnrich, read by the field names it really sends: it answered the same sample.')
+  assert.equal(lines.search.line, 'Depend on Tavily. Fall back to Exa: it answered the same sample.')
+  assert.equal(lines.stock.recorded, '2026-12-31T08:25Z')
+  const none = []
+  replay('weather', (event) => none.push(event))
+  assert.equal(none[0].why, 'There is no recorded run for this need')
 })

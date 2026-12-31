@@ -276,7 +276,9 @@ function serviceCard(e) {
 function verdictCard(e) {
   const article = make('article', '', 'verdict')
   article.dataset.order = '0'
-  article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
+  article.append(make('h2', `Decision · ${e.label}`))
+  if (e.recorded) article.append(make('p', `Recorded run of ${e.recorded.slice(0, 10)}, ${e.recorded.slice(11, 16)} UTC: real replies from Produck, saved and judged again now. Nothing was sent.`, 'recorded'))
+  article.append(make('p', e.line, 'line'))
   if (e.why.length) { const list = make('ul', '', 'why'); for (const each of e.why) list.append(make('li', each)); article.append(list) }
   if (e.pick) article.append(make('p', !e.plan.length ? 'Look at both answers yourself before you choose one.' : e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
   for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the names it sends.`, 'shape warn'))
@@ -421,3 +423,11 @@ $('probe').addEventListener('click', () => {
   }
   check({ route, request })
 })
+
+// The recorded real run exists for the needs that have a second, paid service.
+const RECORDED = ['rate', 'stock', 'crypto', 'search', 'companies']
+const offer = () => ($('seen').hidden = !RECORDED.includes(need.id))
+$('needs').addEventListener('change', offer)
+$('needs').addEventListener('click', offer)
+offer()
+$('recorded').addEventListener('click', () => check({ need: need.id, recorded: true }))

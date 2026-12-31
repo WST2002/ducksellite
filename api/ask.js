@@ -1,4 +1,4 @@
-import { Agent, problemWith } from '../lib/agent.js'
+import { Agent, problemWith, replay } from '../lib/agent.js'
 import { Limiter } from '../lib/limit.js'
 import { Produck } from '../lib/produck.js'
 import { checkOf } from '../lib/checks.js'
@@ -22,7 +22,7 @@ async function bodyOf(request) {
   }
   const parsed = JSON.parse(raw)
   if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded, need: parsed.need, paid: parsed.paid, route: parsed.route, request: parsed.request }
+  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded, need: parsed.need, paid: parsed.paid, route: parsed.route, request: parsed.request, recorded: parsed.recorded }
 }
 
 // Only this page may ask. JSON as the content type makes a browser check first before another site can send.
@@ -75,7 +75,8 @@ export default async function ask(request, response) {
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   // Services that cost credits are flown only when the server allows it and the visitor asked for it.
   const send = (event) => open && response.write(`${JSON.stringify(event)}\n`)
-  if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
+  if (input.recorded === true && !probing) replay(input.need, send)
+  else if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
   else if (checking) await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
   else await agent.ask(input, send, { alive: () => open })
   response.end()

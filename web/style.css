@@ -139,3 +139,6 @@ main :disabled { opacity: .5; cursor: wait; }
 #own input, #own textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: #0b0d11; border: 1px solid #2a2e37; border-radius: 4px; resize: vertical; }
 #own input:focus-visible, #own textarea:focus-visible { outline: 2px solid #ff7a1a; outline-offset: 1px; }
 #probe { background: transparent; color: #ff7a1a; border: 1px solid #ff7a1a; }
+#seen { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
+#recorded { background: transparent; color: #ffd23f; border: 1px solid #ffd23f; padding: 6px 10px; font-size: 12px; margin-right: 6px; }
+.verdict .recorded { margin: 0 0 8px; padding: 6px 8px; font-size: 12px; color: #1a1300; background: #ffd23f; border-radius: 3px; }

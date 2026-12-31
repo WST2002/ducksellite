@@ -52,6 +52,8 @@ One run on 31 Dec 2026, every service tested once through Produck. The table sho
 | Web search | What is the population of Tokyo? | Tavily, fall back to Exa | Tavily sends 11 of 16 declared fields. Exa's route declares no reply shape |
 | Crypto price | bitcoin in USD | Twelve Data, fall back to CoinGecko | The two prices agree within 0.257% |
 
+**See it without spending.** That run is kept in `data/recorded-run.json`: the real replies, and the reply shapes the catalog declared that day. The button "See the recorded real run" on the page judges it again with the same code that judges a live check, and sends nothing.
+
 The replies of that run are kept in `test/live-replies.json` (long texts shortened), with the reply shapes the catalog declared that day in `test/live-shapes.json`. A test recomputes every number in this table from those two files.
 
 ## How it uses Produck
@@ -79,7 +81,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-131 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+132 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -164,6 +166,7 @@ Order to use:
 | `web/` | Planet Duck, one duck per service, cards, decision and flight log |
 | `mcp.js` | The MCP server for agents |
 | `support/world.js`, `test/` | Local Produck stand-in, the kept real replies and the tests |
+| `data/recorded-run.json` | The recorded real run the page can show again |
 | `live/run.mjs`, `docs/live-run.md` | The run against the real router, and what it saw |
 
 ## Credits
