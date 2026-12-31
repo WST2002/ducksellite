@@ -150,6 +150,9 @@ function reset() {
 }
 
 const here = new THREE.Vector3()
+const centre = new THREE.Vector3()
+const side = new THREE.Vector3()
+const sight = new THREE.Vector3()
 function frame(time) {
   const [width, height] = [innerWidth, innerHeight]
   if (renderer.domElement.width !== Math.floor(width * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(height * renderer.getPixelRatio())) {
@@ -164,6 +167,14 @@ function frame(time) {
   camera.lookAt(0, small ? -1.7 : 0.3, 0)
   if (width > 900) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
   else camera.clearViewOffset()
+  // Ducks stay where they can be seen: the orbit is kept inside the free part of the screen, beside the panel.
+  camera.updateMatrixWorld()
+  const middle = centre.set(0, 0, 0).project(camera)
+  const edge = side.setFromMatrixColumn(camera.matrixWorld, 0).project(camera)
+  const perUnit = Math.max(1, (Math.abs(edge.x - middle.x) / 2) * width)
+  const midX = ((middle.x + 1) / 2) * width
+  const free = Math.min(midX, (width > 900 ? document.querySelector('main').offsetLeft : width) - midX) - 46
+  const reach = Math.max(1.22, free / perUnit)
   for (const sat of ducks.values()) {
     // A duck is born at the planet and grows into its orbit; one that is sent away shrinks as it leaves.
     sat.radius += (sat.orbit - sat.radius) * (calm ? 1 : sat.away ? 0.02 : 0.06)
@@ -171,13 +182,19 @@ function frame(time) {
     sat.duck.scale.setScalar(Math.max(sat.size, 0.0001))
     sat.duck.visible = sat.size > 0.004
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
-    sat.duck.position.set(Math.cos(angle) * sat.radius, 0, Math.sin(angle) * sat.radius)
+    const far = sat.away ? sat.radius : Math.min(sat.radius, reach)
+    sat.duck.position.set(Math.cos(angle) * far, 0, Math.sin(angle) * far)
     sat.duck.rotation.y = -angle - Math.PI / 2
-    sat.duck.getWorldPosition(here).project(camera)
+    // A duck behind the planet has no label: the line of sight to it passes through the planet.
+    sat.duck.getWorldPosition(here)
+    const toDuck = sight.copy(here).sub(camera.position)
+    const along = -camera.position.dot(toDuck) / toDuck.lengthSq()
+    const hiddenByPlanet = along > 0 && along < 1 && sight.copy(camera.position).addScaledVector(toDuck, along).length() < 1
+    here.project(camera)
     const half = sat.tag.offsetWidth / 2 + 6
     sat.tag.style.left = `${Math.max(half, Math.min((innerWidth > 900 ? document.querySelector('main').offsetLeft : width) - half, ((here.x + 1) / 2) * width))}px`
     sat.at = { x: parseFloat(sat.tag.style.left), y: ((1 - here.y) / 2) * height, half }
-    sat.tag.style.opacity = here.z < 1 && sat.duck.visible ? 1 : 0
+    sat.tag.style.opacity = here.z < 1 && sat.duck.visible && !hiddenByPlanet ? 1 : 0
   }
   // Two labels never sit on top of each other: the lower one is moved down a line.
   const placed = []
