@@ -526,3 +526,18 @@ test('the page of a place may carry its region, a city or province word, or odd 
   assert.ok(PILOTS[WIKI].read({ title: 'Tokyo', extract: 'Tokyo, which usually refers to the 23 wards, is the capital of Japan.', coordinates: { lat: 10, lon: 10 } }, { spot: { name: 'Tokyo', lat: 10, lon: 10 } }))
   assert.equal(PILOTS[HUB].read({ total_count: 3, incomplete_results: 'true', items: [{ full_name: 'a/tokyo' }] }), null)
 })
+
+test('the time a call took is never negative when the system clock steps back', async () => {
+  const land = await router((send) => setTimeout(() => send({ result: { status: 200, body: spot }, error: null }), 50))
+  const real = Date.now
+  let stepped = 0
+  try {
+    Date.now = () => real() - (stepped += 5000)
+    const events = await land.ask()
+    const took = events.find((event) => event.type === 'answer').ms
+    assert.ok(Number.isInteger(took) && took >= 40 && took < 3000, String(took))
+  } finally {
+    Date.now = real
+    await land.close()
+  }
+})

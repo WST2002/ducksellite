@@ -194,7 +194,7 @@ function frame(time) {
   }
   if (pin.visible && !calm) pin.scale.setScalar(1 + 0.5 * Math.sin(time * 0.006))
   renderer.render(scene, camera)
-  if (renderer) requestAnimationFrame(frame)
+  requestAnimationFrame(frame)
 }
 
 const sky = $('sky')
@@ -219,7 +219,7 @@ let busy = false
 function card(label, text, via, none, fixed, tried = [], left = []) {
   const article = make('article', '', none ? 'none' : via ? '' : 'calm')
   article.append(make('h2', label), make('p', text))
-  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried:'} ${tried.map((line) => (line.includes(': ') ? `${line.slice(0, line.lastIndexOf(': '))} (${line.slice(line.lastIndexOf(': ') + 2)})` : line)).join(' · ')}`, 'note'))
+  if (tried.length) article.append(make('p', `${via ? 'Tried first:' : 'Tried:'} ${tried.map((line) => (line.includes(': ') ? `${line.replace(': ', ' (')})` : line)).join(' · ')}`, 'note'))
   if (left.length) article.append(make('p', `Left out by you: ${left.join(', ')}`, 'note'))
   article.dataset.order = String(ORDER.indexOf(label))
   if (via) {

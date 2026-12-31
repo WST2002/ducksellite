@@ -39,7 +39,7 @@ A reply is shown only when it passes the check for its job. For example:
 - coordinates outside the globe are refused
 - an exchange rate for the wrong currency pair, or one too small or too large to be real, is refused
 - a count above zero that comes with no example, or a count of zero that comes with examples, is refused
-- a page that only lists several meanings of a name, one whose title is not the name of the place, or one that is not about a place near the one found (a film or a namesake town) is not taken as the description
+- a page that only lists several meanings of a name, one whose title is not the name of the place (a region, or a "City" or "province" word, may be added to it), or one that is not about a place near the one found (a film or a namesake town) is not taken as the description
 - a forecast for other coordinates or in another unit, an exchange rate more than ten days old, and a search the service says it did not finish are refused
 - each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
@@ -119,7 +119,7 @@ The key is read from the same `.env` file. The server gives the agent one tool, 
 
 ## Credits
 
-Built for Quackathon 2026 on [Produck](https://agentic.tryproduck.com). 3D with [three.js](https://threejs.org) (MIT). Land outline from [world-atlas](https://github.com/topojson/world-atlas) (ISC), made from Natural Earth.
+Built for Quackathon 2026 on [Produck](https://agentic.tryproduck.com). 3D with [three.js](https://threejs.org) r170 (MIT, licence text in `web/vendor/LICENSE`). Land outline from [world-atlas](https://github.com/topojson/world-atlas) (ISC), made from Natural Earth.
 
 MIT License.
 

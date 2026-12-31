@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Lets any MCP client ask Ducksellite about a place over stdio.
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'

@@ -23,7 +23,7 @@ const goodDay = () => ({
   routes: {
     [GEO]: { body: tokyo },
     [SKY]: { body: sky },
-    [FX]: { body: [{ date: '2026-12-30', base: 'INR', quote: 'JPY', rate: 1.7 }] },
+    [FX]: { body: [{ date: new Date().toISOString().slice(0, 10), base: 'INR', quote: 'JPY', rate: 1.7 }] },
     [WIKI]: { body: { title: 'Tokyo', coordinates: { lat: 35.68, lon: 139.76 }, extract: 'Tokyo is the capital of Japan.' } }
   }
 })
@@ -207,7 +207,7 @@ test('a grounded service is never called, and the next one answers or nobody doe
 
 test('weather gives the local time and a packing tip only from real numbers', async () => {
   const setup = goodDay()
-  setup.routes[SKY] = { body: { current: { time: '2026-12-31T05:15', temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
+  setup.routes[SKY] = { body: { current: { time: `${new Date().toISOString().slice(0, 10)}T05:15`, temperature_2m: 3 }, daily: { temperature_2m_max: [9], temperature_2m_min: [2], precipitation_probability_max: [82] } } }
   const { of } = await ask(setup, { place: 'Tokyo', jobs: ['weather'] })
   assert.equal(of('answer', 'weather')[0].note, 'As of 05:15 local time · Tip: carry an umbrella, pack a warm jacket')
   assert.equal((await ask(goodDay(), { place: 'Tokyo', jobs: ['weather'] })).of('answer', 'weather')[0].note, 'Tip: pack a warm jacket')

@@ -169,7 +169,7 @@ test('numbers are shown the way a person reads them', () => {
   assert.equal(sky({ temperature_2m: 5 }, { temperature_2m_max: [1e-7], temperature_2m_min: [-1e-7], precipitation_probability_max: [33.33333] }).text, '5°C now, 0° to 0° today, 33% chance of rain')
   assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T25:99` }).note, null)
   assert.equal(sky({ temperature_2m: 5, time: '2019-06-01T03:00' }), null)
-  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'As of 03:00 local time · Tip: pack a warm jacket'.replace(' · Tip: pack a warm jacket', ''))
+  assert.equal(sky({ temperature_2m: 5, time: `${new Date().toISOString().slice(0, 10)}T03:00` }).note, 'As of 03:00 local time')
   assert.equal(sky({ temperature_2m: 60 }, { temperature_2m_max: [10], temperature_2m_min: [-5] }).text, '60°C now')
   const facts = { home: 'USD', amount: 5, spot: { countryCode: 'JP' } }
   const fx = (row) => PILOTS[FX].read([{ base: 'USD', quote: 'JPY', ...row }], facts)
@@ -310,7 +310,7 @@ test('the router is asked once more when it is busy or broken, and only once', a
 
 test('a wrong key is explained, never retried, and the key travels only in its header', async () => {
   const locked = await raw((response) => response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"invalid_api_key"}'))
-  await assert.rejects(locked.produck.discover('x'), /did not accept the API key: check PRODUCK_API_KEY/)
+  await assert.rejects(locked.produck.discover('x'), /did not accept the API key \(check PRODUCK_API_KEY\)/)
   assert.equal(locked.hits.length, 1)
   assert.equal(locked.hits[0].authorization, 'Bearer the-key')
   await locked.close()
@@ -518,13 +518,14 @@ test('the MCP reply keeps one order and puts each failure on the line of its own
   const FX = 'frankfurter:get:/rates'
   const land = await world({
     search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : goal.includes('weather') ? [service('broken', SKY)] : goal.includes('currenc') || goal.includes('money') || goal.includes('exchange') ? [service('other'), service('frankfurter', FX)] : []),
-    routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { status: 503 }, [FX]: { body: [{ base: 'INR', quote: 'JPY', rate: 1.7 }] } }
+    routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { status: 503 }, [FX]: { body: [{ base: 'INR', quote: 'JPY', rate: 1.7, date: new Date().toISOString().slice(0, 10) }] } }
   })
   try {
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_place","arguments":{"place":"Tokyo","jobs":["research","money","weather"]}}}'], { PRODUCK_MCP_URL: land.base })
     const lines = replies[0].result.content[0].text.split('\n')
     assert.deepEqual(lines.map((line) => line.split(':')[0]), ['Location', 'Unanswered (Weather)', 'Money', 'Unanswered (Research)'])
     assert.equal(lines[1], 'Unanswered (Weather): No service could answer this right now. Failed: broken (error 503).')
+    assert.ok(lines[2].startsWith(`Money: 1,000 INR = 1,700 JPY (Rate on ${new Date().toISOString().slice(0, 10)}) [answered by frankfurter in `))
     assert.match(lines[2], /^Money: 1,000 INR = 1,700 JPY .*Before that: Skipped: other \(Ducksellite cannot fly it yet\)\.$/)
     assert.equal(lines[3], 'Unanswered (Research): Produck lists no service for this.')
     assert.equal(replies[0].result.isError, false)
