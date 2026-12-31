@@ -56,7 +56,7 @@ test('a check without paid services flies only the free one and says why the oth
   const [verdict] = of('verdict')
   assert.equal(verdict.pick, 'frankfurter')
   assert.equal(verdict.backup, null)
-  assert.match(verdict.line, /^Depend on Frankfurter\. No second service/)
+  assert.equal(verdict.line, 'Depend on Frankfurter. There is no fallback yet: the other service that can answer this costs credits and was not tested.')
 })
 
 test('with paid services the second one is flown, compared with the catalog and with the first', async () => {
@@ -92,7 +92,13 @@ test('an unknown check is refused before anything is sent, and no sound reply me
   const none = await check(setup(), { need: 'everything' })
   assert.equal(none.of('stopped').length, 1)
   assert.equal(none.seen.length, 0)
-  assert.equal(decide([]).line, 'Depend on none of these yet: no service gave a sound reply.')
+  assert.equal(decide([]).line, 'Produck lists no service for this need right now.')
+  const down = (name, access, why) => ({ service: name, name, route: `${name}:get:/x`, access, flown: false, ok: false, why })
+  assert.equal(decide([down('a', 'instant', 'it costs credits and paid flights are off'), down('b', 'instant', 'it costs credits and paid flights are off')]).line, 'Nothing was tested: the 2 services that can answer this cost credits. Tick the box to test them.')
+  const sent = (name, access, proven, ms) => ({ service: name, name, route: `${name}:get:/x`, access, proven, flown: true, ok: true, ms, shape: compare({ type: 'object', properties: { a: number } }, { a: 1 }), answer: 'x', value: null })
+  // The order never depends on a few milliseconds: free comes before paid, then the one the catalog saw answer more often.
+  assert.deepEqual(decide([sent('paid', 'instant', 0, 1), sent('free', 'public', 5, 900)]).plan.map((step) => step.service), ['free', 'paid'])
+  assert.deepEqual(decide([sent('new', 'public', 1, 1), sent('old', 'public', 90, 900)]).plan.map((step) => step.service), ['old', 'new'])
 })
 
 // Replies kept from one real run on 31 Dec 2026, trimmed. The declared shapes are the ones the catalog gave that day.

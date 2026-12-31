@@ -238,7 +238,7 @@ let shown = null
 
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['No sample yet', 'locked'] }
-const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`
+const seconds = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)
 const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')).join(', ') + (list.length > 4 ? '…' : '')
 
 // What the live reply looked like next to what the catalog declares for the route.
@@ -279,7 +279,7 @@ function verdictCard(e) {
   article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
   if (e.why.length) { const list = make('ul', '', 'why'); for (const each of e.why) list.append(make('li', each)); article.append(list) }
   if (e.pick) article.append(make('p', !e.plan.length ? 'Look at both answers yourself before you choose one.' : e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
-  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the live names.`, 'shape warn'))
+  for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Read it by the names it sends.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
     const plan = JSON.stringify({ [e.job === 'route' ? 'checked' : 'need']: e.job === 'route' ? 'your route' : e.job, order: e.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) }, null, 2)
@@ -352,7 +352,7 @@ async function check(own = null) {
   const small = matchMedia('(max-width: 900px)').matches
   let reached = false
   try {
-    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(own ? { ...own, paid: $('paid').checked } : { need: need.id, paid: $('paid').checked }) })
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(own ? { ...own, paid: $('paid').checked } : { need: need.id, paid: $('paid').checked }), signal: AbortSignal.timeout(60000) })
     reached = true
     if (!response.ok) {
       finished = true
