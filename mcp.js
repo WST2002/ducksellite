@@ -18,7 +18,7 @@ const TOOL = {
     properties: {
       place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
       jobs: { type: 'array', items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. If left out: weather, money and about' },
-      amount: { type: 'number', minimum: 0.01, description: 'Budget to convert into the local currency. If left out: 1000' },
+      amount: { type: 'number', minimum: 0.01, maximum: 999999999999, description: 'Budget to convert into the local currency. If left out: 1000' },
       currency: { enum: HOMES, description: 'Currency of the budget. If left out: INR' }
     },
     required: ['place'],
@@ -41,10 +41,11 @@ async function askPlace(wanted) {
   const before = {}
   const lines = events.flatMap((event) => {
     if (event.type === 'found') for (const service of event.services) names.set(service.id, service.name)
-    if (event.type === 'fail' || event.type === 'skip') (before[event.job] ??= []).push(`${names.get(event.service) ?? event.service} ${event.type === 'fail' ? 'failed' : 'was skipped'} (${event.why})`)
-    const told = before[event.job]?.join('; ')
-    if (event.type === 'answer') return [`${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${told ? ` Before that: ${told}.` : ''}`].map((text) => ({ job: event.job, text }))
-    if (event.type === 'nobody') return [`${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${told ? ` Tried: ${told}.` : ''}`].map((text) => ({ job: event.job, text }))
+    if (event.type === 'fail' || event.type === 'skip') ((before[event.job] ??= { fail: [], skip: [] })[event.type]).push(`${names.get(event.service) ?? event.service} (${event.why})`)
+    const { fail = [], skip = [] } = before[event.job] ?? {}
+    const told = `${fail.length ? ` Failed: ${fail.join('; ')}.` : ''}${skip.length ? ` Skipped: ${skip.join('; ')}.` : ''}`
+    if (event.type === 'answer') return [{ job: event.job, text: `${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${told ? ` Before that:${told}` : ''}` }]
+    if (event.type === 'nobody') return [{ job: event.job, text: `${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${told}` }]
     return []
   })
   const useful = events.some((event) => (event.type === 'answer' && event.job !== 'place') || event.calm)

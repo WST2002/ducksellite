@@ -136,7 +136,7 @@ test('the MCP tool answers through the router and names what it skipped', async 
     const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_place","arguments":{"place":"Tokyo","jobs":["weather"]}}}'], { PRODUCK_MCP_URL: land.base })
     const text = replies[0].result.content[0].text
     assert.match(text, /Weather: 9°C now/)
-    assert.match(text, /^Weather: 9°C now.*\[answered by open-meteo in \d+ ms\] Before that: paid was skipped \(Ducksellite cannot fly it yet\)\.$/m)
+    assert.match(text, /^Weather: 9°C now.*\[answered by open-meteo in \d+ ms\] Before that: Skipped: paid \(Ducksellite cannot fly it yet\)\.$/m)
     assert.equal(replies[0].result.isError, false)
   } finally {
     await land.close()
@@ -509,4 +509,23 @@ test('each job asks Produck for its own goal and flies its own route', async () 
   const { of } = await run({ search: (goal) => { asked.push(goal); return [] } }, { place: 'Tokyo', jobs: ['weather'] })
   assert.deepEqual(asked, [FIND_PLACE.goal])
   assert.equal(of('nobody', 'place')[0].why, 'The place could not be looked up right now')
+})
+
+test('the MCP reply keeps one order and puts each failure on the line of its own part', async () => {
+  const FX = 'frankfurter:get:/rates'
+  const land = await world({
+    search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : goal.includes('weather') ? [service('broken', SKY)] : goal.includes('currenc') || goal.includes('money') || goal.includes('exchange') ? [service('other'), service('frankfurter', FX)] : []),
+    routes: { [GEO]: { body: spotIn('JP') }, [SKY]: { status: 503 }, [FX]: { body: [{ base: 'INR', quote: 'JPY', rate: 1.7 }] } }
+  })
+  try {
+    const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_place","arguments":{"place":"Tokyo","jobs":["research","money","weather"]}}}'], { PRODUCK_MCP_URL: land.base })
+    const lines = replies[0].result.content[0].text.split('\n')
+    assert.deepEqual(lines.map((line) => line.split(':')[0]), ['Location', 'Unanswered (Weather)', 'Money', 'Unanswered (Research)'])
+    assert.equal(lines[1], 'Unanswered (Weather): No service could answer this right now. Failed: broken (error 503).')
+    assert.match(lines[2], /^Money: 1,000 INR = 1,700 JPY .*Before that: Skipped: other \(Ducksellite cannot fly it yet\)\.$/)
+    assert.equal(lines[3], 'Unanswered (Research): Produck lists no service for this.')
+    assert.equal(replies[0].result.isError, false)
+  } finally {
+    await land.close()
+  }
 })

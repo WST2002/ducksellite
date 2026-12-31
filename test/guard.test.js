@@ -308,3 +308,50 @@ test('a list remembered from an earlier question is said to be remembered', asyn
     await land.close()
   }
 })
+
+test('a busy service is not asked again once the time of a question is over', async () => {
+  const land = await router((send) => setTimeout(() => send({ result: { status: 429 }, error: null }), 250))
+  try {
+    const events = await land.ask({ patienceMs: 300 }, { waitMs: 150, timeoutMs: 2000 })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.equal(land.seen.execute, 1)
+    assert.equal(events.at(-1).requests, 2)
+  } finally {
+    await land.close()
+  }
+})
+
+test('a short error text is passed on only when it is a plain code', async () => {
+  for (const [error, shown] of [['key=SECRET9', 'the service call failed'], ['Bad Key 12', 'the service call failed'], ['rate_limited', 'rate limited']]) {
+    const land = await router((send) => send({ result: { error }, error: null }))
+    try {
+      assert.deepEqual((await land.ask()).find((event) => event.type === 'nobody').tried, [`Geo: ${shown}`])
+    } finally {
+      await land.close()
+    }
+  }
+})
+
+test('snow wording follows the numbers the card shows', () => {
+  const sky = (now, max, min) => PILOTS[SKY].read({ current: { temperature_2m: now }, daily: max === undefined ? undefined : { temperature_2m_max: [max], temperature_2m_min: [min], precipitation_probability_max: [60] } })
+  assert.match(sky(2.04, 3.04, -1).text, /2°C now, -1° to 3° today, 60% chance of snow/)
+  assert.match(sky(1.5, 2.5, -1).text, /chance of snow/)
+  assert.match(sky(2.1, 3, -1).text, /chance of rain/)
+  assert.match(sky(2, 3.1, -1).text, /chance of rain/)
+  assert.equal(sky(-3).text, '-3°C now')
+  assert.equal(PILOTS[SKY].read({ current: { temperature_2m: 5 }, daily: { temperature_2m_max: [10], temperature_2m_min: [12] } }).text, '5°C now')
+})
+
+test('a job with nothing to fly says so, and a list still being fetched is not called remembered', async () => {
+  const setup = (list) => ({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : list), routes: { [GEO]: { body: spot } } })
+  assert.equal((await run(setup([service('other'), service('more')]), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0].why, 'Ducksellite cannot fly any of the services Produck lists for this yet')
+  assert.equal((await run(setup([]), { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0].why, 'Produck lists no service for this')
+  const land = await world(setup([service('sky', SKY)]))
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 300 }) })
+    const both = await Promise.all([0, 1].map(async () => { const events = []; await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event)); return events.filter((event) => event.type === 'found').map((event) => event.remembered) }))
+    assert.deepEqual(both, [[false, false], [false, false]])
+  } finally {
+    await land.close()
+  }
+})

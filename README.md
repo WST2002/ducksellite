@@ -1,6 +1,6 @@
 # Ducksellite
 
-**Know a place before you go. See which service answered each part of the answer, found through Produck.**
+**Know a place before you go. Every part of the answer names the service it came from, and every service is found through Produck.**
 
 ![Ducksellite answering about Tokyo](docs/ducksellite.png)
 
@@ -42,7 +42,7 @@ A reply is shown only when it passes the check for its job. For example:
 - a page that only lists several meanings of a name, or one about another title, is not taken as the description of a place
 - each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
-- a service that is out of credits, not allowed, silent or broken is marked failed, and a card that got no answer says who was tried and why
+- a service that is out of credits, not allowed, silent or broken is marked failed, and a card that got no answer says who was tried and why, or that Produck lists nothing the agent can fly for it
 - a service or router that says it is too busy is asked once more; a search is also repeated when the router is unreachable, but a call to a service is never sent twice when the first one may have gone through
 - a key the router does not accept is reported as such, with the name of the setting to check
 - one question has 45 seconds in all; a part that is not answered by then is shown as "Ran out of time"

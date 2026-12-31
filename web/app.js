@@ -163,7 +163,7 @@ function reset() {
 const here = new THREE.Vector3()
 function frame(time) {
   const [width, height] = [innerWidth, innerHeight]
-  if (renderer.domElement.width !== Math.floor(width * renderer.getPixelRatio())) {
+  if (renderer.domElement.width !== Math.floor(width * renderer.getPixelRatio()) || renderer.domElement.height !== Math.floor(height * renderer.getPixelRatio())) {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -248,7 +248,7 @@ const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').
 
 const SHOW = {
   look: (e) => mark(e.job, 'found', 'asking Produck'),
-  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? 'Produck listed, a moment ago,' : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
+  found: (e) => { labels[e.job] = e.label; for (const service of e.services) names.set(service.id, service.name); mark(e.job, 'found', 'choosing a service'); say(`${e.label}: ${e.remembered ? "from Produck's list fetched earlier:" : 'Produck lists'} ${e.services.map((s) => s.name).join(', ') || 'nobody'}`) },
   skip: (e) => say(`${nameOf(e.service)} skipped: ${e.why}`),
   try: (e) => { mark(e.job, 'try', `flying ${nameOf(e.service)}`); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   fail: (e) => { mark(e.job, 'fail', `${nameOf(e.service)} failed`); say(`${nameOf(e.service)} failed: ${e.why}`, 'fail') },
