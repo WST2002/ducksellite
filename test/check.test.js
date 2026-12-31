@@ -50,7 +50,7 @@ test('a check without paid services flies only the free one and says why the oth
   assert.equal(fx.flown, true)
   assert.equal(fx.shape.verdict, 'match')
   assert.equal(twelve.flown, false)
-  assert.equal(twelve.why, 'costs credits: not flown')
+  assert.equal(twelve.why, 'it costs credits and paid flights are off')
   assert.equal(fire.why, 'listed by Produck, but none of its routes answers this question')
   assert.equal(seen.filter((call) => call.tool === 'execute').length, 1)
   const [verdict] = of('verdict')

@@ -1,6 +1,7 @@
-// Lets any MCP client ask Ducksellite about a place over stdio.
+// Lets any MCP client send a duck first: a preflight check of the APIs an agent is about to depend on, over stdio.
 import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
+import { CHECKS } from './lib/checks.js'
 import { loadEnv } from './lib/env.js'
 import { HOMES, JOBS } from './lib/jobs.js'
 import { fileURLToPath } from 'node:url'
@@ -25,9 +26,40 @@ const TOOL = {
   }
 }
 
+const PREFLIGHT = {
+  name: 'preflight',
+  description: `Call this before your code depends on an API route. Produck lists the services that can do the job, each one is flown once with the same sample, and every live reply is held against the shape the catalog declares. The reply is a decision: which route to depend on, which to fall back to, and which to avoid, with the reason. Needs: ${CHECKS.map((check) => `${check.id} (${check.label.toLowerCase()})`).join(', ')}.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      need: { enum: CHECKS.map((check) => check.id), description: 'What the agent will depend on' },
+      include_paid: { type: 'boolean', description: 'Also fly services that cost Produck credits. Works only when the server was started with ALLOW_PAID=1' }
+    },
+    required: ['need'],
+    additionalProperties: false
+  }
+}
+
 let agent
+const crew = () => (agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) }))
+
+async function preflight(wanted) {
+  const { need, include_paid: paid, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
+  if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use need, include_paid`, failed: true }
+  if (paid !== undefined && typeof paid !== 'boolean') return { text: 'include_paid must be true or false', failed: true }
+  const events = []
+  await crew().check({ need, paid: paid === true && process.env.ALLOW_PAID === '1' }, (event) => events.push(event))
+  const stopped = events.find((event) => event.type === 'stopped' || event.type === 'nobody')
+  if (stopped) return { text: stopped.why, failed: true }
+  const verdict = events.find((event) => event.type === 'verdict')
+  const lines = events.filter((event) => event.type === 'checked').map((e) => `- ${e.name}${e.route ? ` (${e.route})` : ''}: ${!e.flown ? `not flown, ${e.why}` : !e.ok ? `failed, ${e.why}` : `answered in ${e.ms} ms; catalog ${e.shape.verdict === 'undeclared' ? 'declares no reply shape' : `${e.shape.verdict}, ${e.shape.present} of ${e.shape.declared} declared fields`}${e.shape.missing.length ? `; declared but absent: ${e.shape.missing.join(', ')}` : ''}${e.shape.verdict === 'drift' && e.shape.extra.length ? `; sent instead: ${e.shape.extra.join(', ')}` : ''}${e.answer ? `; answer: ${e.answer}` : e.answer === false ? '; no usable answer in the reply' : ''}`}`)
+  const order = verdict.plan.map((step, index) => `${index + 1}. ${step.route}${step.readLive ? ' (read by its live field names, not the catalog ones)' : ''}`)
+  const avoid = verdict.avoid.map((each) => `Avoid ${each.name}: ${each.why}.`)
+  return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...avoid, 'What each service did:', ...lines].join('\n'), failed: !verdict.pick }
+}
+
 async function askPlace(wanted) {
-  agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
+  crew()
   const events = []
   const { place, jobs, amount, currency, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
   if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use place, jobs, amount, currency`, failed: true }
@@ -57,11 +89,11 @@ const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']
 
 async function handle({ id, method, params }) {
   if (method === 'initialize') return { protocolVersion: SPEAKS.includes(params?.protocolVersion) ? params.protocolVersion : SPEAKS[0], capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
-  if (method === 'tools/list') return { tools: [TOOL] }
+  if (method === 'tools/list') return { tools: [PREFLIGHT, TOOL] }
   if (method === 'ping') return {}
   if (method === 'tools/call') {
-    if (params?.name !== TOOL.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
-    const made = await askPlace(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
+    if (params?.name !== TOOL.name && params?.name !== PREFLIGHT.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
+    const made = await (params.name === PREFLIGHT.name ? preflight : askPlace)(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
     return { content: [{ type: 'text', text: made.text }], isError: made.failed }
   }
   if (id === undefined) return undefined

@@ -242,7 +242,7 @@ function serviceCard(e) {
   const head = make('h2', e.name)
   head.append(make('span', ACCESS[e.access][0], `badge ${ACCESS[e.access][1]}`))
   article.append(head)
-  if (!e.flown) article.append(make('p', `Not flown: ${e.why}.`))
+  if (!e.flown) article.append(make('p', `Not flown: ${e.why.replace(/^it /, "")}.`))
   else if (!e.ok) article.append(make('p', `Flown, and it failed: ${e.why}.`))
   else {
     article.append(make('p', `Answered in ${seconds(e.ms)}${e.agoMs === undefined ? '' : ` · flown ${Math.max(1, Math.round(e.agoMs / 60000))} min ago and kept, so credits are not spent twice`}.`))
