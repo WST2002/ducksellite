@@ -120,3 +120,25 @@ test('real replies: search and company replies are read for a usable answer, and
   for (const empty of [{}, null, { results: [] }, { results: [{ url: 'javascript:alert(1)', title: 'x' }] }]) assert.equal(checkOf('search').read(empty), null)
   for (const empty of [{}, { companies: [{ name: 'Other Ltd' }] }, { price: '0' }, { price: 'abc' }]) { assert.equal(checkOf('companies').read(empty), null); assert.equal(checkOf('stock').read(empty), null) }
 })
+
+test('a flight that costs credits is not paid for twice within half an hour, and is flown again after it', async () => {
+  let clock = 0
+  const land = await world(setup())
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 2000 }), now: () => clock })
+    const fly = async () => { const seen = []; await agent.check({ need: 'rate', paid: true }, (e) => seen.push(e)); return seen.find((e) => e.type === 'checked' && e.service === 'twelve-data') }
+    const paidCalls = () => land.seen.filter((call) => call.route_id === TWELVE).length
+    const first = await fly()
+    assert.equal(first.agoMs, undefined)
+    clock += 10 * 60 * 1000
+    const second = await fly()
+    assert.equal(second.agoMs, 10 * 60 * 1000)
+    assert.equal(second.answer, first.answer)
+    assert.equal(paidCalls(), 1)
+    clock += 21 * 60 * 1000
+    assert.equal((await fly()).agoMs, undefined)
+    assert.equal(paidCalls(), 2)
+  } finally {
+    await land.close()
+  }
+})

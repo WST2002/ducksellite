@@ -245,7 +245,7 @@ function serviceCard(e) {
   if (!e.flown) article.append(make('p', `Not flown: ${e.why}.`))
   else if (!e.ok) article.append(make('p', `Flown, and it failed: ${e.why}.`))
   else {
-    article.append(make('p', `Answered in ${seconds(e.ms)}.`))
+    article.append(make('p', `Answered in ${seconds(e.ms)}${e.agoMs === undefined ? '' : ` · flown ${Math.max(1, Math.round(e.agoMs / 60000))} min ago and kept, so credits are not spent twice`}.`))
     const [line, tone] = shapeLine(e.shape)
     article.append(make('p', line, `shape ${tone}`))
     if (e.answer) article.append(make('p', `Its answer: ${e.answer}`, 'note'))
