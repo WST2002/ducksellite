@@ -2,7 +2,7 @@
 
 **Send a duck first. A preflight check for the APIs your agent is about to depend on.**
 
-![Ducksellite running a preflight check](docs/ducksellite.png)
+![Ducksellite: the catalog says one thing, the real reply says another. Send a duck first.](docs/poster.png)
 
 ## Why we built it
 
@@ -15,6 +15,8 @@ The same thing can happen in other ways: a service is down today, it needs a key
 So now we send a duck first.
 
 ## What Ducksellite does
+
+![Ducksellite running a preflight check](docs/ducksellite.png)
 
 Pick what your agent needs and send the ducks. A few seconds later you get a decision, not a report:
 
