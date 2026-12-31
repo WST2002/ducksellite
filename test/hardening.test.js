@@ -177,15 +177,15 @@ test('numbers are shown the way a person reads them', () => {
 })
 
 test('lists stay short, agree with their count and carry no hidden characters', () => {
-  const gleif = (total, names) => PILOTS['gleif:get:/lei-records'].read({ meta: { pagination: { total } }, data: names.map((name) => ({ attributes: { entity: { legalName: { name } } } })) })
-  assert.equal(gleif(1, ['Solo Ltd', 'B', 'C', 'D', 'E', 'F']).text, '1 registered company has this name in its records, for example Solo Ltd')
-  assert.equal(gleif(1.5, ['A']), null)
-  assert.ok(gleif(5000, Array.from({ length: 5000 }, (_, at) => `Company ${at}`)).text.length < 120)
-  assert.equal(gleif(2, ['A\u0000B\u202eC\nD', 'E']).text, '2 registered companies have this name in their records, for example A B C D; E')
-  const hub = PILOTS['github:get:/search/repositories'].read({ total_count: 20000, items: Array.from({ length: 20000 }, (_, at) => ({ full_name: `o/r${at}` })) })
-  assert.equal(hub.text, '20,000 open source projects use this name, for example o/r0; o/r1; o/r2')
+  const hub = (total, names) => PILOTS['github:get:/search/repositories'].read({ total_count: total, items: names.map((name) => ({ full_name: name })) })
+  assert.equal(hub(1, ['solo/one', 'B', 'C', 'D', 'E', 'F']).text, '1 open source project uses this name, for example solo/one')
+  assert.equal(hub(1.5, ['A']), null)
+  assert.ok(hub(5000, Array.from({ length: 5000 }, (_, at) => `owner/project${at}`)).text.length < 120)
+  assert.equal(hub(2, ['A\u0000B\u202eC\nD', 'E']).text, '2 open source projects use this name, for example A B C D; E')
+  assert.equal(hub(20000, Array.from({ length: 20000 }, (_, at) => `o/r${at}`)).text, '20,000 open source projects use this name, for example o/r0; o/r1; o/r2')
   assert.equal(PILOTS['openalex:get:/works'].read({ meta: { count: 1 }, results: [{ title: 'One' }, { title: 'Two' }] }).text, '1 research paper mentions this name, for example One')
-  assert.equal(gleif(0, ['Ghost Ltd']), null)
+  assert.equal(hub(0, ['ghost/one']), null)
+  assert.equal(hub(0, []).text, 'No open source project uses this name')
   assert.equal(PILOTS[WIKI].read({ type: 'Disambiguation', title: 'Georgia', extract: 'Georgia is a name.' }, { spot: { name: 'Georgia' } }), null)
   const place = PILOTS[GEO].read({ results: [{ name: 'Springfield', admin1: 'Illinois', country: 'United States', country_code: 'US', latitude: 39.8, longitude: -89.64 }] })
   assert.equal(place.text, 'Springfield, Illinois, United States')
@@ -461,7 +461,7 @@ test('every bound of every check holds at its edge', () => {
   const facts = { home: 'USD', amount: 1, spot: { countryCode: 'JP' } }
   const rate = (value) => Boolean(PILOTS[FX].read([{ base: 'USD', quote: 'JPY', rate: value }], facts))
   for (const [value, ok] of [[1e-7, true], [9e-8, false], [1e7, true], [1.1e7, false], [0, false], ['150', false]]) assert.equal(rate(value), ok, String(value))
-  for (const route of ['gleif:get:/lei-records', 'openalex:get:/works', 'github:get:/search/repositories']) for (const junk of [{}, null, [], 'x', { meta: {} }, { total_count: '5' }, { meta: { count: -1 } }]) assert.equal(PILOTS[route].read(junk), null, `${route} ${JSON.stringify(junk)}`)
+  for (const route of ['openalex:get:/works', 'github:get:/search/repositories']) for (const junk of [{}, null, [], 'x', { meta: {} }, { total_count: '5' }, { meta: { count: -1 } }]) assert.equal(PILOTS[route].read(junk), null, `${route} ${JSON.stringify(junk)}`)
   assert.equal(PILOTS['openalex:get:/works'].read({ meta: { count: 3 }, results: [{ title: `${'word '.repeat(30)}end` }] }).text.endsWith('…'), true)
 })
 
@@ -469,7 +469,7 @@ test('each check asks Produck for its own goal, and every route without a sample
   const { CHECKS, checkOf } = await import('../lib/checks.js')
   assert.equal(new Set(CHECKS.map((check) => check.goal)).size, CHECKS.length)
   const piloted = CHECKS.flatMap((check) => Object.entries(check.routes).filter(([, request]) => request === null).map(([route]) => route))
-  for (const route of piloted) assert.ok(Object.hasOwn(PILOTS, route), route)
+  assert.deepEqual(Object.keys(PILOTS).sort(), piloted.sort())
   const asked = []
   const { of } = await run({ search: (goal) => { asked.push(goal); return [] } }, { need: 'weather' })
   assert.deepEqual(asked, [checkOf('weather').goal])
