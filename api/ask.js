@@ -35,6 +35,15 @@ function foreign(request) {
   }
 }
 
+// Starts the searches for every job, so the first question does not wait for them one after another.
+export function warm() {
+  try {
+    agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
+    agent.warm()
+  } catch {}
+}
+if (process.env.VERCEL) warm()
+
 export default async function ask(request, response) {
   const refuse = (status, why, more = {}) => response.writeHead(status, { 'content-type': 'application/json', ...more }).end(JSON.stringify({ error: why }))
   if (request.method !== 'POST') return refuse(405, 'Use POST', { allow: 'POST' })

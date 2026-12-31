@@ -563,3 +563,27 @@ test('the live shape of a Twelve Data rate is read', async () => {
   assert.match(read({ currency_pair: 'INR/JPY', rate: 1.73084, timestamp: stamp }, facts).text, /JPY/)
   assert.equal(read({ currency_pair: 'INR/USD', rate: 1.73084, timestamp: stamp }, facts), null)
 })
+
+test('an older list of services is used at once while a fresh one is fetched behind it', async () => {
+  let clock = 0
+  let searches = 0
+  const land = await world({ search: () => { searches += 1; return [service('geo', GEO)] }, routes: { [GEO]: { body: spot } } })
+  try {
+    const agent = new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 2000 }), now: () => clock })
+    const ask = async () => { const events = []; await agent.ask({ place: 'Tokyo', jobs: ['weather'] }, (event) => events.push(event)); return events.filter((event) => event.type === 'found' && event.job === 'place')[0] }
+    assert.equal((await ask()).remembered, false)
+    const first = searches
+    clock = 20 * 60 * 1000
+    assert.equal((await ask()).remembered, true)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    assert.ok(searches > first)
+    clock += 1000
+    const after = searches
+    assert.equal((await ask()).remembered, true)
+    assert.equal(searches, after)
+    clock = 8 * 60 * 60 * 1000
+    assert.equal((await ask()).remembered, false)
+  } finally {
+    await land.close()
+  }
+})
