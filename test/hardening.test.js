@@ -496,3 +496,13 @@ test('the MCP reply keeps one order: the decision, the order to use, the reasons
     await land.close()
   }
 })
+
+test('the MCP tool also returns the order as data an agent can read without parsing text', async () => {
+  const land = await world({ search: () => [service('other'), service('open-meteo', SKY)], routes: { [SKY]: mild } })
+  try {
+    const { replies } = await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"need":"weather"}}}'], { PRODUCK_MCP_URL: land.base })
+    assert.deepEqual(replies[0].result.structuredContent, { need: 'weather', order: [SKY] })
+  } finally {
+    await land.close()
+  }
+})

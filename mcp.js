@@ -42,7 +42,7 @@ async function preflight(wanted) {
   const renamed = verdict.care.map((each) => each.kind === 'partial' ? `Mind ${each.name}: the catalog declares ${each.declared.join(', ')}, not in the live reply; the reply has ${each.sent.join(', ')}, not declared. Check the field your code reads.` : `Mind ${each.name}: the catalog declares ${each.declared.join(', ')}, the live reply sends ${each.sent.join(', ')}. Read it by the names it sends.`)
   const order = verdict.plan.map((step, index) => `${index + 1}. ${step.route}${step.readLive ? ' (read by its live field names, not the catalog ones)' : ''}`)
   const avoid = verdict.avoid.map((each) => `Avoid ${each.name}: ${each.why}.`)
-  return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...(verdict.why.length ? ['Why:', ...verdict.why.map((each) => `- ${each}`)] : []), ...renamed, ...avoid, ...(verdict.caveat ? [verdict.caveat] : []), 'What each service did:', ...lines].join('\n'), failed: !events.some((event) => event.type === 'checked' && ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(event.status)) }
+  return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...(verdict.why.length ? ['Why:', ...verdict.why.map((each) => `- ${each}`)] : []), ...renamed, ...avoid, ...(verdict.caveat ? [verdict.caveat] : []), 'What each service did:', ...lines].join('\n'), order: need !== undefined && verdict.plan.length ? { need, order: verdict.plan.map((step) => (step.readLive ? { route: step.route, read: 'live field names' } : step.route)) } : null, failed: !events.some((event) => event.type === 'checked' && ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(event.status)) }
 }
 
 const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']
@@ -54,7 +54,7 @@ async function handle({ id, method, params }) {
   if (method === 'tools/call') {
     if (params?.name !== PREFLIGHT.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
     const made = await preflight(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
-    return { content: [{ type: 'text', text: made.text }], isError: made.failed }
+    return { content: [{ type: 'text', text: made.text }], ...(made.order ? { structuredContent: made.order } : {}), isError: made.failed }
   }
   if (id === undefined) return undefined
   throw Object.assign(new Error(`Unknown method: ${method}`), { code: -32601 })

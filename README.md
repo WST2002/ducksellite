@@ -38,7 +38,7 @@ Every tested service ends in one of five states:
 
 **Your own route too.** The eleven needs are a quick start. Open "Or test a route of your own", write any route the way Produck names it and the request you plan to send, and Ducksellite looks the route up in the catalog, sends your request once and compares the reply with what the catalog declares. If the catalog says the route needs an input your request does not have, it tells you which one before anything is sent.
 
-A service that costs credits is tested only when you tick the box for it, and its reply is kept for half an hour, so the same check never spends twice.
+A service that costs credits is tested only when you tick the box for it, and its reply is kept for half an hour, so the same check is not paid for again within that half hour.
 
 ## What one real run found
 
@@ -52,7 +52,7 @@ One run on 31 Dec 2026: for five needs, two services each, every one tested once
 | Web search | What is the population of Tokyo? | Tavily, fall back to Exa | Tavily sends 11 of 16 declared fields. Exa's route declares no reply shape |
 | Crypto price | bitcoin in USD | Twelve Data, fall back to CoinGecko | The two prices agree within 0.257% |
 
-**See it without spending.** That run is kept in `data/recorded-run.json`: the real replies, and the reply shapes the catalog declared that day. The button "See the recorded real run" on the page judges it again with the same code that judges a live check, and sends nothing.
+**See it without spending.** That run is kept in `data/recorded-run.json`: the real replies (long texts shortened), and the reply shapes the catalog declared that day. The button "See the recorded real run" on the page judges it again with the same code that judges a live check, and sends nothing.
 
 The replies of that run are kept in `test/live-replies.json` (long texts shortened), with the reply shapes the catalog declared that day in `test/live-shapes.json`. A test recomputes every number in this table from those two files.
 
@@ -81,7 +81,7 @@ Produck lists up to five services for a need; the ones Ducksellite has a sample 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-106 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+107 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -97,7 +97,9 @@ The last run is written to [docs/live-run.md](docs/live-run.md): 9 of the 11 nee
 
 ## Run it
 
-You need Node.js 20.12 or newer and a Produck API key from https://agentic.tryproduck.com/quickstart
+You need Node.js 20.12 or newer. The page opens and the recorded real run plays without a key. For live checks you need a Produck API key from https://agentic.tryproduck.com/quickstart
+
+Today Produck lists one free service for each need; the second one costs credits. That is why a live comparison of two services needs the paid box, and why the recorded run is there to show one without spending.
 
 ```bash
 git clone https://github.com/WST2002/ducksellite.git
