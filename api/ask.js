@@ -1,4 +1,4 @@
-import { Agent, problemWith, replay } from '../lib/agent.js'
+import { Agent, replay } from '../lib/agent.js'
 import { Limiter } from '../lib/limit.js'
 import { Produck } from '../lib/produck.js'
 import { checkOf } from '../lib/checks.js'
@@ -22,7 +22,7 @@ async function bodyOf(request) {
   }
   const parsed = JSON.parse(raw)
   if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded, need: parsed.need, paid: parsed.paid, route: parsed.route, request: parsed.request, recorded: parsed.recorded }
+  return { need: parsed.need, paid: parsed.paid, route: parsed.route, request: parsed.request, recorded: parsed.recorded }
 }
 
 // Only this page may ask. JSON as the content type makes a browser check first before another site can send.
@@ -35,15 +35,6 @@ function foreign(request) {
     return true
   }
 }
-
-// Starts the searches for every job, so the first question does not wait for them one after another.
-export function warm() {
-  try {
-    agent ??= new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY, base: process.env.PRODUCK_MCP_URL || undefined }) })
-    agent.warm()
-  } catch {}
-}
-if (process.env.VERCEL) warm()
 
 export default async function ask(request, response) {
   const refuse = (status, why, more = {}) => response.writeHead(status, { 'content-type': 'application/json', ...more }).end(JSON.stringify({ error: why }))
@@ -60,9 +51,7 @@ export default async function ask(request, response) {
   // after the settings file has been loaded.
   limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
   const probing = input.route !== undefined
-  const checking = probing || input.need !== undefined
-  const problem = probing ? null : checking ? (checkOf(input.need) ? null : 'Choose what to check') : problemWith(input)
-  if (problem) return refuse(400, problem)
+  if (!probing && !checkOf(input.need)) return refuse(400, 'Choose what to check')
   const full = limiter.refusal(caller(request))
   if (full) return refuse(429, full)
   try {
@@ -75,9 +64,8 @@ export default async function ask(request, response) {
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
   // Services that cost credits are flown only when the server allows it and the visitor asked for it.
   const send = (event) => open && response.write(`${JSON.stringify(event)}\n`)
-  if (input.recorded === true && !probing) replay(input.need, send)
-  else if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
-  else if (checking) await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
-  else await agent.ask(input, send, { alive: () => open })
+  if (probing) await agent.probe({ route: input.route, request: input.request, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
+  else if (input.recorded === true) replay(input.need, send)
+  else await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
   response.end()
 }

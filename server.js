@@ -2,7 +2,7 @@ import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ask, { warm } from './api/ask.js'
+import ask from './api/ask.js'
 import { loadEnv } from './lib/env.js'
 
 // Settings come from the .env file next to this file, unless they are already set.
@@ -42,6 +42,5 @@ server.requestTimeout = 15000
 server.headersTimeout = 10000
 server.listen(port, process.env.HOST || '127.0.0.1', () => {
   console.log(`Ducksellite is in orbit: http://localhost:${port}`)
-  if (process.env.PRODUCK_API_KEY) warm()
   if (!process.env.PRODUCK_API_KEY) console.log('PRODUCK_API_KEY is missing. Add the line PRODUCK_API_KEY=your_key to the .env file next to server.js and start again.')
 })

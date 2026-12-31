@@ -3,28 +3,11 @@ import { createInterface } from 'node:readline'
 import { Agent } from './lib/agent.js'
 import { CHECKS } from './lib/checks.js'
 import { loadEnv } from './lib/env.js'
-import { HOMES, JOBS } from './lib/jobs.js'
 import { fileURLToPath } from 'node:url'
 import { Produck } from './lib/produck.js'
 
 // Settings come from the .env file next to this file, unless they are already set.
 loadEnv(fileURLToPath(new URL('.env', import.meta.url)))
-
-const TOOL = {
-  name: 'ask_place',
-  description: 'What to know about a place before going there: weather, a budget in local money, a short description, registered companies, research, open source. Each part is answered by a service found through Produck, and the reply names that service, every service that failed or was skipped, and every part left unanswered.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      place: { type: 'string', maxLength: 60, description: 'A city or place, for example Tokyo' },
-      jobs: { type: 'array', minItems: 1, items: { enum: JOBS.map((job) => job.id) }, description: 'What to find out. If left out: weather, money and about' },
-      amount: { type: 'number', minimum: 0.01, maximum: 999999999999, description: 'Budget to convert into the local currency. If left out: 1000' },
-      currency: { enum: HOMES, description: 'Currency of the budget. If left out: INR' }
-    },
-    required: ['place'],
-    additionalProperties: false
-  }
-}
 
 const PREFLIGHT = {
   name: 'preflight',
@@ -61,42 +44,15 @@ async function preflight(wanted) {
   return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...(verdict.why.length ? ['Why:', ...verdict.why.map((each) => `- ${each}`)] : []), ...avoid, ...(verdict.caveat ? [verdict.caveat] : []), 'What each service did:', ...lines].join('\n'), failed: !events.some((event) => event.type === 'checked' && ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(event.status)) }
 }
 
-async function askPlace(wanted) {
-  crew()
-  const events = []
-  const { place, jobs, amount, currency, ...extra } = wanted && typeof wanted === 'object' && !Array.isArray(wanted) ? wanted : {}
-  if (Object.keys(extra).length) return { text: `Unknown field: ${Object.keys(extra)[0].slice(0, 40)}. Use place, jobs, amount, currency`, failed: true }
-  if (jobs !== undefined && !Array.isArray(jobs)) return { text: 'jobs must be a list', failed: true }
-  await agent.ask({ place, jobs, amount, currency }, (event) => events.push(event))
-  const stopped = events.find((event) => event.type === 'stopped')
-  if (stopped) return { text: stopped.why, failed: true }
-  // One line per part, with the services that failed or were skipped for that part on the same line.
-  const names = new Map()
-  const before = {}
-  const lines = events.flatMap((event) => {
-    if (event.type === 'found') for (const service of event.services) names.set(service.id, service.name)
-    if (event.type === 'fail' || event.type === 'skip') ((before[event.job] ??= { fail: [], skip: [] })[event.type]).push(`${names.get(event.service) ?? event.service} (${event.why})`)
-    const { fail = [], skip = [] } = before[event.job] ?? {}
-    const told = `${fail.length ? ` Failed: ${fail.join('; ')}.` : ''}${skip.length ? ` Skipped: ${skip.join('; ')}.` : ''}`
-    if (event.type === 'answer') return [{ job: event.job, text: `${event.label}: ${event.text}${event.note ? ` (${event.note})` : ''} [answered by ${event.name} in ${event.ms} ms]${told ? ` Before that:${told}` : ''}` }]
-    if (event.type === 'nobody') return [{ job: event.job, text: `${event.calm ? event.label : `Unanswered (${event.label})`}: ${event.why}.${told}` }]
-    return []
-  })
-  const useful = events.some((event) => (event.type === 'answer' && event.job !== 'place') || event.calm)
-  // Parts come back in the order they finished; the reply keeps one fixed order.
-  const order = ['place', ...JOBS.map((job) => job.id)]
-  return { text: lines.sort((a, b) => order.indexOf(a.job) - order.indexOf(b.job)).map((line) => line.text).join('\n'), failed: !useful }
-}
-
 const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']
 
 async function handle({ id, method, params }) {
   if (method === 'initialize') return { protocolVersion: SPEAKS.includes(params?.protocolVersion) ? params.protocolVersion : SPEAKS[0], capabilities: { tools: {} }, serverInfo: { name: 'ducksellite', version: '0.1.0' } }
-  if (method === 'tools/list') return { tools: [PREFLIGHT, TOOL] }
+  if (method === 'tools/list') return { tools: [PREFLIGHT] }
   if (method === 'ping') return {}
   if (method === 'tools/call') {
-    if (params?.name !== TOOL.name && params?.name !== PREFLIGHT.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
-    const made = await (params.name === PREFLIGHT.name ? preflight : askPlace)(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
+    if (params?.name !== PREFLIGHT.name) throw Object.assign(new Error(`Unknown tool: ${params?.name}`), { code: -32602 })
+    const made = await preflight(params.arguments).catch((error) => ({ text: `Ducksellite could not run. ${error.message}`, failed: true }))
     return { content: [{ type: 'text', text: made.text }], isError: made.failed }
   }
   if (id === undefined) return undefined
