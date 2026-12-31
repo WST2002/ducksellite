@@ -130,7 +130,7 @@ function launch() {
     scene.add(ring)
     const tag = make('div', label, 'tag')
     $('tags').append(tag)
-    ducks.set(id, { id, label, duck, tag, radius: 2.05, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
+    ducks.set(id, { id, label, duck, tag, radius: 2.05, orbit: 2.05, size: 0.085, grow: 0.085, away: false, speed: 0.12, angle: (index / CREW.length) * Math.PI * 2, state: 'idle' })
     mark(id, 'idle')
   })
   $('count').textContent = 'A preflight check for the APIs your agent depends on'
@@ -144,11 +144,11 @@ function mark(id, state, doing) {
   sat.duck.userData.skin.color.setHex(SHADES[state])
   sat.duck.userData.skin.emissive.setHex(SHADES[state])
   sat.duck.userData.skin.emissiveIntensity = state === 'idle' ? 0.3 : 0.7
-  sat.duck.scale.setScalar(state === 'idle' ? 0.085 : 0.11)
+  sat.grow = sat.away ? 0 : state === 'idle' ? 0.085 : 0.11
   // On a narrow screen the colour of the tag tells the state; the service name is on the card below.
   sat.tag.textContent = doing && innerWidth >= 600 ? `${sat.label}: ${doing}` : sat.label
   sat.tag.className = `tag ${state}`
-  sat.tag.hidden = !sat.label
+  sat.tag.hidden = !sat.label || sat.away
 }
 
 function beam(id) {
@@ -160,7 +160,7 @@ function beam(id) {
 }
 
 function reset() {
-  for (const sat of ducks.values()) { sat.label = ''; mark(sat.id, 'idle') }
+  for (const sat of ducks.values()) { sat.label = ''; sat.away = false; sat.orbit = 2.05; mark(sat.id, 'idle') }
   for (const { line } of beams.splice(0)) { scene.remove(line); line.geometry.dispose() }
   pin.visible = false
   spot = null
@@ -184,6 +184,11 @@ function frame(time) {
   if (width > 900) camera.setViewOffset(width, height, width * 0.14, 0, width, height)
   else camera.clearViewOffset()
   for (const sat of ducks.values()) {
+    // A duck is born at the planet and grows into its orbit; one that is sent away shrinks as it leaves.
+    sat.radius += (sat.orbit - sat.radius) * (calm ? 1 : sat.away ? 0.02 : 0.06)
+    sat.size += (sat.grow - sat.size) * (calm ? 1 : sat.away ? 0.03 : 0.08)
+    sat.duck.scale.setScalar(Math.max(sat.size, 0.0001))
+    sat.duck.visible = sat.size > 0.004
     const angle = sat.angle + (calm ? 0 : time * 0.0002 * sat.speed * 10)
     sat.duck.position.set(Math.cos(angle) * sat.radius, 0, Math.sin(angle) * sat.radius)
     sat.duck.rotation.y = -angle - Math.PI / 2
@@ -191,7 +196,7 @@ function frame(time) {
     const half = sat.tag.offsetWidth / 2 + 6
     sat.tag.style.left = `${Math.max(half, Math.min((innerWidth > 900 ? document.querySelector('main').offsetLeft : width) - half, ((here.x + 1) / 2) * width))}px`
     sat.tag.style.top = `${((1 - here.y) / 2) * height}px`
-    sat.tag.style.opacity = here.z < 1 ? 1 : 0
+    sat.tag.style.opacity = here.z < 1 && sat.duck.visible ? 1 : 0
   }
   for (const { line, sat } of beams) {
     sat.duck.getWorldPosition(here)
@@ -278,19 +283,22 @@ function verdictCard(e) {
 }
 
 const seatOf = (service) => seats.get(service)
+const fly = (seat) => { const sat = ducks.get(seat); if (!sat) return; Object.assign(sat, { away: true, orbit: 9, grow: 0 }); sat.tag.hidden = true }
 const SHOW = {
   look: (e) => say(`${e.label}: asking Produck who can do this · sample: ${e.sample}`),
   found: (e) => {
     seats.clear()
     const free = [...ducks.keys()]
-    for (const service of e.services) { names.set(service.id, service.name); const seat = free.shift(); if (seat) { seats.set(service.id, seat); ducks.get(seat).label = service.name; mark(seat, 'found') } }
-    for (const seat of free) { ducks.get(seat).label = ''; mark(seat, 'idle') }
+    for (const service of e.services) { names.set(service.id, service.name); const seat = free.shift(); if (seat) { seats.set(service.id, seat); const sat = ducks.get(seat); Object.assign(sat, { label: service.name, away: false, orbit: 2.05, radius: 1.02, size: 0 }); mark(seat, 'found') } }
+    for (const seat of free) fly(seat)
     say(`Produck lists ${e.services.map((service) => service.name).join(', ') || 'no service'}`)
   },
   try: (e) => { mark(seatOf(e.service), 'try', 'flying'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
   checked: (e) => {
     const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
     mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail', !e.flown ? '' : sound ? seconds(e.ms) : 'not sound')
+    // A duck whose service cannot do this job, or failed it, leaves the orbit. One that only waits for credits stays.
+    if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1500)
     serviceCard(e)
     say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · catalog: ${e.shape.verdict}`, !e.flown ? '' : sound ? 'answer' : 'fail')
   },
