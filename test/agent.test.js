@@ -226,3 +226,21 @@ test('when the first money service is out of credits the second one answers with
   setup.routes[TWELVE] = { body: { symbol: 'INR/JPY', rate: 1.7 } }
   assert.equal((await ask(setup, { place: 'Tokyo', jobs: ['money'], amount: 100 })).of('answer', 'money')[0].text, '100 INR = 170 JPY')
 })
+
+test('a money answer carries its number, and with that service left out the next one gives its own', async () => {
+  const TWELVE = 'twelve-data:get:/exchange_rate'
+  const world = () => {
+    const setup = goodDay()
+    setup.search = (goal) => (goal.includes('coordinates') ? [service('open-meteo-geocoding', GEO)] : [service('frankfurter', FX), service('twelve-data', TWELVE)])
+    setup.routes[TWELVE] = { body: { currency_pair: 'INR/JPY', rate: 1.7, timestamp: Math.floor(Date.now() / 1000) - 60 } }
+    return setup
+  }
+  const base = { place: 'Tokyo', jobs: ['money'], amount: 1000, currency: 'INR' }
+  const [one] = (await ask(world(), base)).of('answer', 'money')
+  assert.equal(one.service, 'frankfurter')
+  assert.equal(one.value.unit, 'JPY')
+  const [two] = (await ask(world(), { ...base, grounded: ['frankfurter'] })).of('answer', 'money')
+  assert.equal(two.service, 'twelve-data')
+  assert.deepEqual(two.value, { n: 1700, unit: 'JPY' })
+  assert.ok(Math.abs(two.value.n - one.value.n) / one.value.n < 0.2)
+})

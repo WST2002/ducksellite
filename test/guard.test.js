@@ -441,7 +441,7 @@ test('the second money service is asked for the right pair and its rate must be 
   assert.deepEqual(PILOTS[TWELVE].fill(trip), { query: { symbol: 'INR/JPY' } })
   const read = (more) => PILOTS[TWELVE].read({ symbol: 'INR/JPY', rate: 1.7, ...more }, trip)
   const stamp = Math.floor(Date.now() / 1000) - 3600
-  assert.deepEqual(read({ timestamp: stamp }), { text: '1,000 INR = 1,700 JPY', note: `Rate on ${new Date(stamp * 1000).toISOString().slice(0, 10)}` })
+  assert.deepEqual(read({ timestamp: stamp }), { text: '1,000 INR = 1,700 JPY', note: `Rate on ${new Date(stamp * 1000).toISOString().slice(0, 10)}`, value: { n: 1700, unit: 'JPY' } })
   assert.equal(read({ timestamp: 946684800 }), null)
   assert.equal(read({ timestamp: 'soon' }), null)
   assert.equal(read({ status: 'error', code: 429, message: 'out of credits' }), null)

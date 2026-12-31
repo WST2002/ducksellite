@@ -234,6 +234,14 @@ function card(label, text, via, none, fixed, tried = [], left = []) {
       ground.addEventListener('click', () => { grounded.set(via.service, via.name); ask(asked, true) })
       ground.disabled = busy
       article.append(ground)
+      if (via.value) {
+        const second = make('button', 'Get a second opinion', 'second')
+        second.type = 'button'
+        second.title = 'Ask another service the same question and compare the two answers'
+        second.addEventListener('click', () => opinion(article, via, second))
+        second.disabled = busy
+        article.append(second)
+      }
     }
   }
   // Cards keep the order of the ducks, whichever answer lands first.
@@ -260,6 +268,43 @@ const SHOW = {
 }
 
 const settle = () => { for (const sat of ducks.values()) if (sat.state === 'try' || sat.state === 'found') mark(sat.id, 'idle') }
+// The same question to the next service Produck lists, and how far the two answers are apart.
+async function opinion(article, first, button) {
+  if (busy) return
+  lock(true)
+  button.remove()
+  const line = make('p', `Asking another service than ${first.name}…`, 'opinion')
+  article.append(line)
+  let other = null
+  let why = 'No other service could answer this right now'
+  try {
+    const response = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...asked, jobs: [first.job], grounded: [...new Set([...grounded.keys(), first.service])] }) })
+    if (!response.ok) why = (await response.json().catch(() => ({}))).error ?? why
+    else {
+      for (const row of (await response.text()).split('\n').filter(Boolean)) {
+        const event = JSON.parse(row)
+        if (event.job !== first.job) continue
+        if (event.type === 'try') say(`${first.label}: second opinion from ${event.service}`, 'try')
+        if (event.type === 'answer') other = event
+        if (event.type === 'nobody') why = event.why
+      }
+    }
+  } catch {
+    why = 'The server could not be reached'
+  }
+  if (other?.value && other.value.unit === first.value.unit && first.value.n > 0 && other.value.n > 0) {
+    const apart = (Math.abs(other.value.n - first.value.n) / Math.max(other.value.n, first.value.n)) * 100
+    const shown = apart < 0.01 ? 'less than 0.01%' : `${apart.toFixed(2)}%`
+    line.textContent = `Second opinion from ${other.name}: ${other.text}. `
+    line.append(make('b', apart <= 1 ? `The two services agree (${shown} apart).` : `The two services differ by ${shown}.`, apart <= 1 ? 'agree' : 'differ'))
+    say(`${first.label}: ${first.name} and ${other.name} are ${shown} apart`, apart <= 1 ? 'answer' : 'fail')
+  } else {
+    line.textContent = other ? `Second opinion from ${other.name}: ${other.text}` : `No second opinion: ${why}`
+  }
+  lock(false)
+  purse()
+}
+
 const lock = (on) => {
   busy = on
   document.body.classList.toggle('busy', on)

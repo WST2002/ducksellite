@@ -91,3 +91,7 @@ main :disabled { opacity: .5; cursor: wait; }
   #answers article { border: 1px solid #999; break-inside: avoid; }
   #log { max-height: none; overflow: visible; }
 }
+#answers .second { margin: 8px 0 0 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; background: transparent; color: var(--duck); border: 1px solid var(--duck); white-space: normal; text-align: left; max-width: 100%; }
+#answers .opinion { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+#answers .opinion .agree { color: var(--good, #46e39a); }
+#answers .opinion .differ { color: var(--bad); }
