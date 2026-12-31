@@ -237,3 +237,15 @@ test('the recorded real run is judged by the same code as a live one, and sends 
   replay('weather', (event) => none.push(event))
   assert.equal(none[0].why, 'There is no recorded run for this need')
 })
+
+test('the recorded run reads its replies as on the day they were saved, so it gives the same decision a month later', () => {
+  const real = Date.now
+  Date.now = () => real() + 40 * 86400000
+  try {
+    const events = []
+    replay('rate', (event) => events.push(event))
+    assert.equal(events.find((event) => event.type === 'verdict').line, 'Use Frankfurter first. Fall back to Twelve Data: it answered the same question within 0.267%.')
+  } finally {
+    Date.now = real
+  }
+})

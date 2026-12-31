@@ -384,6 +384,8 @@ for (const each of NEEDS) {
     $('sample').textContent = each.sample
     // Once a result is on screen, choosing another need checks it at once, so the cards never show a need that is not the chosen one.
     if (shown && shown !== each.id) check()
+    // A result of another kind (a recorded run, a route of your own) does not belong to the need picked now.
+    else if (!shown && !busy && $('answers').children.length) { $('answers').replaceChildren(); $('log').replaceChildren(); $('tally').textContent = ''; reset() }
   })
   $('needs').append(button)
 }

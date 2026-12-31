@@ -40,7 +40,7 @@ export default async function ask(request, response) {
   const refuse = (status, why, more = {}) => response.writeHead(status, { 'content-type': 'application/json', ...more }).end(JSON.stringify({ error: why }))
   if (request.method !== 'POST') return refuse(405, 'Use POST', { allow: 'POST' })
   if (foreign(request)) return refuse(403, 'Ask from the Ducksellite page itself')
-  if (!String(request.headers['content-type']).toLowerCase().startsWith('application/json')) return refuse(415, 'Send the question as application/json')
+  if (!String(request.headers['content-type']).toLowerCase().startsWith('application/json')) return refuse(415, 'Send the request as application/json')
   let input
   try {
     input = await bodyOf(request)

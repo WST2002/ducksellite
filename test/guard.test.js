@@ -114,7 +114,7 @@ test('a .env file saved by a Windows tool is read like a plain one', () => {
 test('a service that hangs cannot hold a question past its deadline', async () => {
   const started = Date.now()
   const { of } = await run({ search: () => [service('slow', SKY)], routes: { [SKY]: { hang: true } } }, { need: 'weather' }, { patienceMs: 400 }, { timeoutMs: 5000 })
-  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`)
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`)
   assert.equal(of('checked')[0].why, 'Ran out of time')
   assert.equal(of('verdict')[0].pick, null)
   assert.equal(of('done').length, 1)

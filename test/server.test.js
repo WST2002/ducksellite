@@ -104,7 +104,7 @@ test('junk and need-less requests never use up the quota of real questions', asy
   }
   await new Promise((resolve) => setTimeout(resolve, 10))
   const before = land.seen.length
-  for (const body of [{ paid: true }, {}, { recorded: true }, { place: 'Tokyo', jobs: ['weather'] }]) {
+  for (const body of [{ paid: true }, {}, { recorded: true }, { question: 'anything' }]) {
     const response = await post(JSON.stringify(body), { 'x-forwarded-for': '10.7.7.7' })
     assert.equal(response.status, 400, JSON.stringify(body))
     assert.equal((await response.json()).error, 'Choose what to check')

@@ -11,7 +11,7 @@ loadEnv(fileURLToPath(new URL('.env', import.meta.url)))
 
 const PREFLIGHT = {
   name: 'preflight',
-  description: `Call this before your code depends on an API route. Produck lists the services that can do the job, each one is flown once with the same sample, and every live reply is held against the shape the catalog declares. The reply is a decision: which route to depend on, which to fall back to, and which to avoid, with the reason. Needs: ${CHECKS.map((check) => `${check.id} (${check.label.toLowerCase()})`).join(', ')}.`,
+  description: `Call this before your code depends on an API route. Produck lists the services that can do the job, each one this check has a sample request for is flown once with the same sample, and every live reply is held against the shape the catalog declares. The reply is a decision: which route to depend on, which to fall back to, and which to avoid, with the reason. Needs: ${CHECKS.map((check) => `${check.id} (${check.label.toLowerCase()})`).join(', ')}.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -39,9 +39,10 @@ async function preflight(wanted) {
   if (stopped) return { text: stopped.why, failed: true }
   const verdict = events.find((event) => event.type === 'verdict')
   const lines = events.filter((event) => event.type === 'checked').map((e) => `- ${e.name}${e.route ? ` (${e.route})` : ''} [${e.status}]: ${!e.flown ? `not flown, ${e.why}` : !e.ok ? `failed, ${e.why}` : `answered in ${e.ms} ms; catalog ${e.shape.verdict === 'undeclared' ? 'declares no reply shape' : `${e.shape.verdict}, ${e.shape.present} of ${e.shape.declared} declared fields`}${e.shape.missing.length ? `; declared but absent: ${e.shape.missing.join(', ')}` : ''}${e.shape.verdict === 'drift' && e.shape.extra.length ? `; sent instead: ${e.shape.extra.join(', ')}` : ''}${e.answer ? `; answer: ${e.answer}` : e.answer === false ? '; no usable answer in the reply' : ''}`}`)
+  const renamed = verdict.care.map((each) => `Mind ${each.name}: the catalog declares ${each.declared.join(', ')}, the live reply sends ${each.sent.join(', ')}. Read it by the names it sends.`)
   const order = verdict.plan.map((step, index) => `${index + 1}. ${step.route}${step.readLive ? ' (read by its live field names, not the catalog ones)' : ''}`)
   const avoid = verdict.avoid.map((each) => `Avoid ${each.name}: ${each.why}.`)
-  return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...(verdict.why.length ? ['Why:', ...verdict.why.map((each) => `- ${each}`)] : []), ...avoid, ...(verdict.caveat ? [verdict.caveat] : []), 'What each service did:', ...lines].join('\n'), failed: !events.some((event) => event.type === 'checked' && ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(event.status)) }
+  return { text: [`${verdict.label}, sample: ${events.find((event) => event.type === 'look').sample}`, verdict.line, ...(order.length ? ['Order to use:', ...order] : []), ...(verdict.why.length ? ['Why:', ...verdict.why.map((each) => `- ${each}`)] : []), ...renamed, ...avoid, ...(verdict.caveat ? [verdict.caveat] : []), 'What each service did:', ...lines].join('\n'), failed: !events.some((event) => event.type === 'checked' && ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(event.status)) }
 }
 
 const SPEAKS = ['2025-03-26', '2024-11-05', '2025-06-18']

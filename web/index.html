@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ducksellite: send a duck first</title>
-<meta name="description" content="A preflight check for the APIs your agent depends on: every service Produck lists is tested once with the same sample, and each live reply is compared with the catalog.">
+<meta name="description" content="A preflight check for the APIs your agent depends on: the services Produck lists for a need are tested once with the same sample, and each live reply is compared with the catalog.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -23,16 +23,16 @@
     <p><b>So now we send a duck first.</b> Before your code depends on an API:</p>
     <ol>
       <li>Pick what your agent needs.</li>
-      <li>One duck tests every service Produck lists for it, with the same sample question.</li>
+      <li>Produck lists the services for it. Each one Ducksellite has a sample request for is tested once, with the same sample.</li>
       <li>You get a decision: which service to use, which to keep as backup, and where a live reply is different from the catalog.</li>
     </ol>
   </details>
   <form id="ask">
     <fieldset id="needs"><legend>What does your agent need?</legend></fieldset>
-    <p id="asks">Every service is asked the same sample: <b id="sample"></b></p>
+    <p id="asks">Each tested service is asked the same sample: <b id="sample"></b></p>
     <label class="tick"><input type="checkbox" id="paid"> Also fly services that cost credits</label>
     <div class="row"><button id="go">Send the ducks</button></div>
-    <p id="seen"><button id="recorded" type="button">See the recorded real run</button> <span>Every service of this need, tested once through Produck on 31 Dec 2026. Shown again from the saved replies, so it costs nothing.</span></p>
+    <p id="seen"><button id="recorded" type="button">See the recorded real run</button> <span>Two services of this need, each tested once through Produck on 31 Dec 2026. Shown again from the saved replies, so it costs nothing.</span></p>
     <details id="own">
       <summary>Or test a route of your own</summary>
       <label for="route">Route, as Produck names it</label>

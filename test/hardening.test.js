@@ -376,8 +376,8 @@ test('the MCP tool refuses fields it does not know and values that are not valid
   assert.match(text(7), /Give need or route, one of them/)
   assert.match(text(8), /The request must be an object with query, body or path_params/)
   assert.match(text(9), /Unknown field: place/)
-  const unknown = (await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ask_place","arguments":{"place":"Tokyo"}}}'])).replies[0]
-  assert.deepEqual([unknown.error.code, unknown.error.message], [-32602, 'Unknown tool: ask_place'])
+  const unknown = (await mcp(['{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"another_tool","arguments":{"need":"rate"}}}'])).replies[0]
+  assert.deepEqual([unknown.error.code, unknown.error.message], [-32602, 'Unknown tool: another_tool'])
 })
 
 test('the search code really runs inside the router and asks it the way the router expects', async () => {

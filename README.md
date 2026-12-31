@@ -21,9 +21,9 @@ Pick what your agent needs and send the ducks. A few seconds later you get a dec
 > **Use Twelve Data first. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.**
 
 1. **Produck lists who can do the job.** Which services exist is not hardcoded: Produck's `search` lists them when you ask. Ducksellite carries a sample request for 16 routes; a listed service without one is shown with that reason, and not tested.
-2. **Every service gets the same sample question**, once, through Produck's `execute`.
+2. **Each service with a sample request gets the same sample question**, once, through Produck's `execute`.
 3. **Each live reply is compared with what the catalog says** that route returns, field by field. One generic comparer does this for every service.
-4. **Each reply is read for a real answer**, and two answers to the same question are compared.
+4. **Each reply is read for a real answer**, and two prices or rates for the same question are compared.
 5. **You get the order to use**: the service to depend on, the backup, and what to avoid, each with its reason. One click copies it.
 
 Every tested service ends in one of five states:
@@ -42,7 +42,7 @@ A service that costs credits is tested only when you tick the box for it, and it
 
 ## What one real run found
 
-One run on 31 Dec 2026, every service tested once through Produck. The table shows what the catalog says next to what the live reply sent. Ducksellite does not assume the catalog is wrong or the live reply is wrong: it reports the difference, so you can look before you depend on it.
+One run on 31 Dec 2026: for five needs, two services each, every one tested once through Produck. The table shows what the catalog says next to what the live reply sent. Ducksellite does not assume the catalog is wrong or the live reply is wrong: it reports the difference, so you can look before you depend on it.
 
 | Need | Sample | Decision | What the check caught |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Ducksellite talks to the hosted Produck MCP router (`https://agentic.tryproduck.
 | `search` | Ask who can do the job, read each service's routes, their access (free, credits, own key) and the reply shape the catalog declares |
 | `execute` | Fly each reachable route once with `produck.call`, all in parallel |
 
-One check runs up to five services at once. Eleven needs are built in: currency rate, stock quote, crypto price, web search, company lookup, weather forecast, find a place, encyclopedia, research papers, code repositories, package vulnerabilities.
+Produck lists up to five services for a need; the ones Ducksellite has a sample request for are tested at the same time. Eleven needs are built in: currency rate, stock quote, crypto price, web search, company lookup, weather forecast, find a place, encyclopedia, research papers, code repositories, package vulnerabilities.
 
 ## Reliability
 
@@ -81,7 +81,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-103 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+104 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -93,7 +93,7 @@ The same checks also run against the real Produck router, free services only, an
 npm run live
 ```
 
-The last run is written to [docs/live-run.md](docs/live-run.md): 11 of 11 checks ended in a decision, in 20 requests.
+The last run is written to [docs/live-run.md](docs/live-run.md): 9 of the 11 needs have a free service, and each of those was tested and ended in an order; the 2 whose services all cost credits said so and tested nothing; a wrong key was reported as a wrong key. 20 requests in all.
 
 ## Run it
 
@@ -166,6 +166,7 @@ Order to use:
 | `web/` | Planet Duck, one duck per service, cards, decision and flight log |
 | `mcp.js` | The MCP server for agents |
 | `support/world.js`, `test/` | Local Produck stand-in, the kept real replies and the tests |
+| `lib/money.js` | Which currency a country uses, for the currency sample |
 | `data/recorded-run.json` | The recorded real run the page can show again |
 | `live/run.mjs`, `docs/live-run.md` | The run against the real router, and what it saw |
 

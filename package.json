@@ -1,7 +1,7 @@
 {
   "name": "ducksellite",
   "version": "0.1.0",
-  "description": "Send a duck first: a preflight check for the APIs your agent depends on. Services found through Produck, each flown once, every live reply held against the catalog.",
+  "description": "Send a duck first: a preflight check for the APIs your agent depends on. Services are found through Produck, tested once with the same sample, and every live reply is held against the catalog.",
   "type": "module",
   "license": "MIT",
   "engines": {

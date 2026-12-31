@@ -67,7 +67,7 @@ writeFileSync(fileURLToPath(new URL('../docs/live-run.md', import.meta.url)), [
   '',
   '| Need | Service | Route | Access | State | Declared fields found | Time | Answer, or why it stayed down |',
   '|---|---|---|---|---|---|---|---|',
-  ...rows.map((row) => `| ${row.need} | ${cell(row.name)} | ${row.route ? `\`${row.route}\`` : ''} | ${row.access === 'public' ? 'free' : row.access === 'instant' ? 'credits' : row.access === 'locked' ? 'own key' : 'other purpose'} | ${row.status} | ${shape(row)} | ${row.ms === null ? '' : `${row.ms} ms`} | ${cell(row.flown ? (row.ok ? row.answer || '' : row.why) : row.why)} |`),
+  ...rows.map((row) => `| ${row.need} | ${cell(row.name)} | ${row.route ? `\`${row.route}\`` : ''} | ${row.access === 'public' ? 'free' : row.access === 'instant' ? 'credits' : row.access === 'locked' ? 'own key' : 'no sample request'} | ${row.status} | ${shape(row)} | ${row.ms === null ? '' : `${row.ms} ms`} | ${cell(row.flown ? (row.ok ? row.answer || '' : row.why) : row.why)} |`),
   ''
 ].join('\n'))
 console.log(`${CHECKS.length - failures - (refused ? 0 : 1)} of ${CHECKS.length} checks ended in a decision · ${requests} requests · wrote docs/live-run.md`)
