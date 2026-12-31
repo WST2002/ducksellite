@@ -9,7 +9,7 @@ const NEEDS = [
 ]
 // One duck per service Produck lists for the need, up to five.
 const CREW = ['one', 'two', 'three', 'four', 'five']
-const SHADES = { idle: 0xffd84a, found: 0xffe27a, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
+const SHADES = { care: 0xff9d2e, idle: 0xffd84a, found: 0xffe27a, try: 0xff7a1a, answer: 0x46e39a, fail: 0xff6b6b }
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -250,11 +250,12 @@ function shapeLine(shape) {
   return [`Reply does not match the catalog: ${shape.wrong[0] ?? counted}.${shape.missing.length ? ` Declared but absent: ${few(shape.missing)}.` : ''}${shape.extra.length ? ` Sent instead: ${few(shape.extra)}.` : ''}`, 'bad']
 }
 
+const STATUS = { verified: ['Verified', 'good', ''], unverified: ['Unverified', 'warn', 'care'], 'schema mismatch': ['Schema mismatch', 'warn', 'care'], failed: ['Failed', 'bad', 'none'], 'not flown': ['Not flown', 'locked', 'calm'] }
 function serviceCard(e) {
-  const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
-  const article = make('article', '', !e.flown ? 'calm' : sound ? (e.shape.verdict === 'drift' ? 'care' : '') : 'none')
+  const [word, tone, kind] = STATUS[e.status]
+  const article = make('article', '', kind)
   const head = make('h2', e.name)
-  head.append(make('span', ACCESS[e.access][0], `badge ${ACCESS[e.access][1]}`))
+  head.append(make('span', ACCESS[e.access][0], `badge ${ACCESS[e.access][1]}`), make('span', word, `badge state ${tone}`))
   article.append(head)
   if (!e.flown) article.append(make('p', `Not flown: ${e.why.replace(/^it /, "")}.`))
   else if (!e.ok) article.append(make('p', `Flown, and it failed: ${e.why}.`))
@@ -266,7 +267,7 @@ function serviceCard(e) {
     if (e.answer === false) article.append(make('p', 'The reply arrived, but it held no usable answer to the sample question.', 'shape bad'))
   }
   if (e.route) article.append(make('small', `${e.route}${e.proven ? ` · the catalog counts ${e.proven.toLocaleString('en-US')} good calls` : e.access === 'locked' ? '' : ' · the catalog counts no good call yet'}`))
-  article.dataset.order = String(e.access === 'none' ? 4 : !e.flown ? 3 : sound ? 1 : 2)
+  article.dataset.order = String(e.access === 'none' ? 5 : { verified: 1, unverified: 2, 'schema mismatch': 2, failed: 3, 'not flown': 4 }[e.status])
   const later = [...$('answers').querySelectorAll('article')].find((other) => Number(other.dataset.order) > Number(article.dataset.order))
   if (later) later.before(article)
   else $('answers').append(article)
@@ -276,6 +277,7 @@ function verdictCard(e) {
   const article = make('article', '', 'verdict')
   article.dataset.order = '0'
   article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
+  if (e.why.length) { const list = make('ul', '', 'why'); for (const each of e.why) list.append(make('li', each)); article.append(list) }
   if (e.pick) article.append(make('p', e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
   for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Code written from the catalog reads nothing.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
@@ -292,12 +294,13 @@ function verdictCard(e) {
     })
     article.append(copy)
   }
+  if (e.caveat) article.append(make('p', e.caveat, 'hint'))
   const down = e.unflown.filter((each) => /credits/.test(each.why)).map((each) => each.name)
   if (down.length) article.append(make('p', `${down.join(' and ')} ${down.length === 1 ? 'was' : 'were'} not flown because ${down.length === 1 ? 'it costs' : 'they cost'} credits. Tick "Also fly services that cost credits" to include ${down.length === 1 ? 'it' : 'them'}.`, 'note'))
   $('answers').prepend(article)
 }
 
-const PACE = { look: 450, found: 1100, checked: 350 }
+const PACE = { look: 450, found: 1100, checked: 350, landed: 120 }
 const seatOf = (service) => seats.get(service)
 const fly = (seat) => { const sat = ducks.get(seat); if (!sat) return; Object.assign(sat, { away: true, orbit: 9, grow: 0 }); sat.tag.hidden = true }
 const SHOW = {
@@ -310,13 +313,14 @@ const SHOW = {
     say(`Produck lists ${e.services.map((service) => service.name).join(', ') || 'no service'}`)
   },
   try: (e) => { mark(seatOf(e.service), 'try'); say(`Flying ${nameOf(e.service)} · ${e.route}`) },
+  landed: (e) => { if (e.flown) mark(seatOf(e.service), 'found'); say(e.flown ? `${nameOf(e.service)} is back` : `${nameOf(e.service)} stayed down`) },
   checked: (e) => {
-    const sound = e.ok && e.answer !== false && (e.shape.verdict !== 'drift' || Boolean(e.answer))
-    mark(seatOf(e.service), !e.flown ? 'idle' : sound ? 'answer' : 'fail')
+    const sound = e.status === 'verified' || e.status === 'unverified' || e.status === 'schema mismatch'
+    mark(seatOf(e.service), !e.flown ? 'idle' : e.status === 'verified' ? 'answer' : sound ? 'care' : 'fail')
     // A duck whose service cannot do this job, or failed it, leaves the orbit. One that only waits for credits stays.
     if (e.access === 'none' || e.access === 'locked' || (e.flown && !sound)) setTimeout(() => fly(seatOf(e.service)), e.flown ? 2200 : 1200)
     serviceCard(e)
-    say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · catalog: ${e.shape.verdict}`, !e.flown ? '' : sound ? 'answer' : 'fail')
+    say(!e.flown ? `${e.name} not flown: ${e.why}` : !e.ok ? `${e.name} failed: ${e.why}` : `${e.name} answered in ${seconds(e.ms)} · ${STATUS[e.status][0].toLowerCase()}`, !e.flown ? '' : sound ? 'answer' : 'fail')
   },
   verdict: (e) => { verdictCard(e); say(e.line, e.pick ? 'answer' : 'nobody'); if (matchMedia('(max-width: 900px)').matches) $('answers').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }) },
   nobody: (e) => { notice('No check', e.why); say(e.why, 'nobody') },

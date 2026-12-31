@@ -69,12 +69,16 @@ test('with paid services the second one is flown, compared with the catalog and 
   assert.deepEqual([verdict.pick, verdict.backup], ['frankfurter', 'twelve-data'])
   assert.ok(verdict.apart < 0.1)
   assert.match(verdict.line, /^Depend on Frankfurter\. Fall back to Twelve Data: it answered the same question within/)
-  assert.deepEqual(verdict.plan, [{ service: 'frankfurter', route: FX }, { service: 'twelve-data', route: TWELVE }])
+  assert.deepEqual(verdict.plan, [{ service: 'frankfurter', route: FX, status: 'verified' }, { service: 'twelve-data', route: TWELVE, status: 'verified' }])
+  assert.match(verdict.why[0], /^Use first: Frankfurter: its reply fits the catalog \(4 of 4 fields\); it answered the sample \(1,000 INR = 1,700 JPY\) in \d+ ms\.$/)
+  assert.match(verdict.why[1], /^Backup: Twelve Data: its reply fits the catalog \(2 of 3 fields\); it answered the sample .* in \d+ ms; its answer is [\d.]+% from the first\.$/)
+  assert.match(verdict.caveat, /does not prove the service will be up tomorrow/)
 })
 
 test('a service whose reply is far from the catalog, or fails, is named as one to avoid', async () => {
   const drifted = await check(setup({ pair: 'INR/JPY', price: 1.7, at: 5 }), { need: 'rate', paid: true })
-  assert.match(drifted.of('verdict')[0].avoid[0].why, /does not match the catalog \(0 of 3 declared fields\)/)
+  assert.deepEqual(drifted.of('verdict')[0].avoid, [{ name: 'Twelve Data', why: 'its reply held no usable answer' }])
+  assert.equal(drifted.of('checked').find((event) => event.service === 'twelve-data').status, 'failed')
   assert.equal(drifted.of('verdict')[0].backup, null)
   const made = setup()
   made.routes[TWELVE] = { status: 503 }
@@ -106,7 +110,8 @@ test('real replies: a quote sent under other field names than the catalog declar
   assert.equal(finnhub.answer, 'AAPL = 339.98 USD')
   const verdict = decide([finnhub, twelve])
   assert.equal(verdict.line, 'Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.')
-  assert.deepEqual(verdict.plan, [{ service: 'twelve-data', route: 'twelve-data:get:/price' }, { service: 'finnhub', route: 'finnhub:get:/quote', readLive: true }])
+  assert.deepEqual(verdict.plan, [{ service: 'twelve-data', route: 'twelve-data:get:/price', status: 'verified' }, { service: 'finnhub', route: 'finnhub:get:/quote', status: 'schema mismatch', readLive: true }])
+  assert.equal(verdict.why[1], 'Backup: Finnhub: its reply does not fit the catalog (0 of 7 fields), so read it by its live field names; it answered the sample (AAPL = 339.98 USD) in 3328 ms; its answer is 0.05% from the first.')
   assert.deepEqual(verdict.care, [{ name: 'Finnhub', declared: ['c', 'd', 'h', 'l'], sent: ['change', 'current_price', 'high_price', 'low_price'] }])
   assert.deepEqual(verdict.avoid, [])
 })

@@ -4,29 +4,42 @@
 
 ![Ducksellite running a preflight check](docs/ducksellite.png)
 
-## The problem
+## Why we built it
 
-You are building an agent. It needs a stock quote, so you open the catalog, read the reply shape of a route, and write code against it. The catalog says the price is in a field named `c`. The live reply sends `current_price`. Your agent now reads nothing, and it does not crash: it just answers wrong, in front of a user.
+Our own agent broke while we were building it.
 
-The same happens with a service that is down today, one that needs a key you do not have, and two services that give different numbers for the same question. You find out after you depend on them.
+It needed a currency rate. We read the catalog, saw that the route returns a field called `symbol`, and wrote code for that. The live API sent `currency_pair` instead. Nothing crashed. The agent simply had no answer, and we lost time finding out why.
+
+The same thing can happen in other ways: a service is down today, it needs a key you do not have, or two services give different numbers for the same question. You only find out after your code already depends on them.
+
+So now we send a duck first.
 
 ## What Ducksellite does
 
-Pick what your agent will depend on and send the ducks. In a few seconds you get a decision, not a report:
+Pick what your agent needs and send the ducks. A few seconds later you get a decision, not a report:
 
 > **Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.**
 
-- **Produck lists who can do the job.** Nothing is hardcoded: the services come from Produck's `search` at that moment.
-- **Every service gets the same sample**, once, through Produck's `execute`.
-- **Each live reply is held against the reply shape the catalog declares** for that route, field by field, by one generic comparer that knows nothing about any service.
-- **Each reply is read for a usable answer**, and two answers to the same question are compared.
-- **The decision card gives the order to use**: the route to depend on, the fallback, and what to avoid, with the reason. One click copies it.
+1. **Produck lists who can do the job.** Nothing is hardcoded: the services come from Produck's `search` at that moment.
+2. **Every service gets the same sample question**, once, through Produck's `execute`.
+3. **Each live reply is compared with what the catalog says** that route returns, field by field. One generic comparer does this for every service.
+4. **Each reply is read for a real answer**, and two answers to the same question are compared.
+5. **You get the order to use**: the service to depend on, the backup, and what to avoid, each with its reason. One click copies it.
 
-A service that costs credits is flown only when you tick the box for it, and its reply is kept for half an hour, so the same check never spends twice.
+Every service ends in one of four states:
+
+| State | What it means |
+|---|---|
+| Verified | The reply fits the catalog and answers the sample |
+| Schema mismatch | The reply answers the sample, but under other field names than the catalog says |
+| Unverified | The reply answers the sample, but the catalog does not say what the reply looks like |
+| Failed | The call failed, or the reply held no usable answer |
+
+A service that costs credits is tested only when you tick the box for it, and its reply is kept for half an hour, so the same check never spends twice.
 
 ## What one real run found
 
-One run on 31 Dec 2026, every service flown once through Produck:
+One run on 31 Dec 2026, every service tested once through Produck. The table shows what the catalog says next to what the live reply sent. Ducksellite does not assume the catalog is wrong or the live reply is wrong: it reports the difference, so you can look before you depend on it.
 
 | Need | Sample | Decision | What the check caught |
 |---|---|---|---|
@@ -56,6 +69,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - A reply that arrives but holds no usable answer (a zero price, an empty result list, another company) is not sound.
 - A service that fails, times out or is out of credits is named under "avoid", with the reason.
 - Two answers more than 1% apart are not ranked: the card says to compare both first.
+- The decision says why each service got its place, and how the order is chosen. It also says what one test cannot prove: that the service will be up tomorrow.
 - A reply under other field names than the catalog declares is offered as a fallback only "read by its live field names", and the card lists both sets of names.
 - Produck's ranking of routes changes between searches, so a route a check needs is also looked up by its own path.
 - A busy router is asked once more; a call to a service is never sent twice when the first one may have gone through.

@@ -121,3 +121,11 @@ main :disabled { opacity: .5; cursor: wait; }
 #what ol { margin: 0; padding-left: 18px; color: var(--dim); }
 #what li + li { margin-top: 3px; }
 #answers .hint { font-size: 13px; color: var(--dim); }
+.tag.care { color: #2a1500; background: #ff9d2e; border-color: #ff9d2e; }
+#answers h2 .badge.state { float: none; margin-left: 8px; }
+#answers h2 .badge.state.good { color: var(--good); border-color: var(--good); }
+#answers h2 .badge.state.warn { color: var(--duck); border-color: var(--duck); }
+#answers h2 .badge.state.bad { color: var(--bad); border-color: var(--bad); }
+#answers .why { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
+#answers .why li + li { margin-top: 4px; }
+#what code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: rgba(255,255,255,.08); padding: 0 4px; border-radius: 3px; } #what p + p { margin-top: 8px; }
