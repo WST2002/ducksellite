@@ -48,6 +48,12 @@
     "id": "https://www.english.metro.tokyo.lg.jp/documents/d/english/13_tokyo-basics-pdf",
     "title": "Tokyo Basics",
     "url": "https://www.english.metro.tokyo.lg.jp/documents/d/english/13_tokyo-basics-pdf"
+   },
+   {
+    "id": "https://www.metro.tokyo.lg.jp/information/press/2026/01/2026012906",
+    "publishedDate": "2026-01-29T00:00:00.000Z",
+    "title": "「東京都の人口（推計）」の概要（令和8年1月1日現在）|1月|都庁総合ホームページ",
+    "url": "https://www.metro.tokyo.lg.jp/information/press/2026/01/2026012906"
    }
   ],
   "searchTime": 179
@@ -61,60 +67,472 @@
   "response_time": 0.48,
   "results": [
    {
-    "content": "Population – 37.8 million residents (2015)\n\nAs of October 1, 2011, the population of Tokyo is estimated to be 13.189 mil",
+    "content": "Population – 37.8 million residents (2015)\n\nAs of October 1, 2011, the population of Tokyo is estimated to be 13.189 million, or about 10% of Japan's total popu",
     "id": "218199-00",
+    "raw_content": null,
     "score": 0.84530497,
     "title": "Population Characteristics - Tokyo - The megacity",
     "url": "https://tokyomegacity2.weebly.com/population-characteristics.html"
    },
    {
-    "content": "# About Tokyo\nTokyo is a megacity located in Japan, in the Tokyo region. According to the latest available data (2026), ",
+    "content": "# About Tokyo\nTokyo is a megacity located in Japan, in the Tokyo region. According to the latest available data (2026), the population of Tokyo is approximately",
     "id": "25cdb0-01",
+    "raw_content": null,
     "score": 0.84038997,
     "title": "Tokyo Population 2026 — 14,264,798 People | Growth & Area",
     "url": "https://citypopulationdata.com/city/tokyo-japan"
+   },
+   {
+    "content": "The overall population of Tokyo is about 37.8 million people. This information was last updated in October, 2015. There are certain ethnic groups that make up t",
+    "id": "791e39-02",
+    "raw_content": null,
+    "score": 0.83788544,
+    "title": "POPULATION - TOKYO",
+    "url": "https://tokyosamegaciti.weebly.com/population.html"
    }
   ]
  },
  "gleif:get:/lei-records": {
+  "meta": {
+   "goldenCopy": {
+    "publishDate": "2026-12-31T00:00:00Z"
+   },
+   "pagination": {
+    "currentPage": 1,
+    "perPage": 3,
+    "from": 1,
+    "to": 3,
+    "total": 66,
+    "lastPage": 22
+   }
+  },
+  "links": {
+   "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bfulltext%5D=Infosys&page%5Bnumber%5D=1&page%5Bsize%5D=3",
+   "next": "https://api.gleif.org/api/v1/lei-records?filter%5Bfulltext%5D=Infosys&page%5Bnumber%5D=2&page%5Bsize%5D=3",
+   "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bfulltext%5D=Infosys&page%5Bnumber%5D=22&page%5Bsize%5D=3"
+  },
   "data": [
    {
-    "id": "335800HWLDZ2FK9YPU34",
     "type": "lei-records",
+    "id": "335800HWLDZ2FK9YPU34",
     "attributes": {
      "lei": "335800HWLDZ2FK9YPU34",
      "entity": {
       "legalName": {
        "name": "VRR MINING SERVICES",
        "language": "en"
+      },
+      "otherNames": [],
+      "transliteratedOtherNames": [],
+      "legalAddress": {
+       "language": "en",
+       "addressLines": [
+        "13-1/208, NEAR INFOSYS CAMPUS, MAR RESIDENCY, NEAR INFOSYS CAMPUS, POCHARAM, MEDCHAL MALKAJGIRI"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": null,
+       "city": "HYDERABAD",
+       "region": "IN-TS",
+       "country": "IN",
+       "postalCode": "500088"
+      },
+      "headquartersAddress": {
+       "language": "en",
+       "addressLines": [
+        "13-1/208, NEAR INFOSYS CAMPUS, MAR RESIDENCY, NEAR INFOSYS CAMPUS, POCHARAM, MEDCHAL MALKAJGIRI"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": null,
+       "city": "HYDERABAD",
+       "region": "IN-TS",
+       "country": "IN",
+       "postalCode": "500088"
+      },
+      "registeredAt": {
+       "id": "RA000754",
+       "other": null
+      },
+      "registeredAs": "36AHMPV4562F1ZW",
+      "jurisdiction": "IN",
+      "category": "SOLE_PROPRIETOR",
+      "legalForm": {
+       "id": "4QIE",
+       "other": null
+      },
+      "associatedEntity": {
+       "lei": null,
+       "name": null
+      },
+      "status": "ACTIVE",
+      "expiration": {
+       "date": null,
+       "reason": null
+      },
+      "successorEntity": {
+       "lei": null,
+       "name": null
+      },
+      "successorEntities": [],
+      "creationDate": "2019-05-01T18:30:00Z",
+      "subCategory": null,
+      "otherAddresses": [],
+      "eventGroups": [
+       {
+        "groupType": "STANDALONE",
+        "events": [
+         {
+          "validationDocuments": "SUPPORTING_DOCUMENTS",
+          "effectiveDate": "2025-07-24T21:00:00Z",
+          "recordedDate": "2025-09-20T04:03:41Z",
+          "type": "CHANGE_HQ_ADDRESS",
+          "status": "COMPLETED"
+         }
+        ]
+       },
+       {
+        "groupType": "STANDALONE",
+        "events": [
+         {
+          "validationDocuments": "SUPPORTING_DOCUMENTS",
+          "effectiveDate": "2025-07-24T21:00:00Z",
+          "recordedDate": "2025-09-20T04:03:41Z",
+          "type": "CHANGE_LEGAL_ADDRESS",
+          "status": "COMPLETED"
+         }
+        ]
+       },
+       {
+        "groupType": "STANDALONE",
+        "events": [
+         {
+          "validationDocuments": "OTHER_OFFICIAL_DOCUMENTS",
+          "effectiveDate": "2025-05-17T18:30:00Z",
+          "recordedDate": "2025-05-17T18:30:00Z",
+          "type": "CHANGE_LEGAL_ADDRESS",
+          "status": "COMPLETED"
+         }
+        ]
+       }
+      ]
+     },
+     "registration": {
+      "initialRegistrationDate": "2024-06-24T11:39:29Z",
+      "lastUpdateDate": "2026-12-17T21:41:44Z",
+      "status": "ISSUED",
+      "nextRenewalDate": "2027-06-23T18:30:06Z",
+      "managingLou": "529900F6BNUR3RJ2WH29",
+      "corroborationLevel": "FULLY_CORROBORATED",
+      "validatedAt": {
+       "id": "RA000754",
+       "other": null
+      },
+      "validatedAs": "36AHMPV4562F1ZW",
+      "otherValidationAuthorities": [
+       {
+        "validatedAt": {
+         "id": "RA001095"
+        },
+        "validatedAs": "AHMPV4562F"
+       }
+      ]
+     },
+     "bic": null,
+     "mic": null,
+     "ocid": null,
+     "qcc": null,
+     "gem": null,
+     "permid": "5088299292",
+     "openSupplyHub": null,
+     "spglobal": [
+      "1885536610"
+     ],
+     "conformityFlag": "CONFORMING"
+    },
+    "relationships": {
+     "managing-lou": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34/managing-lou"
+      }
+     },
+     "lei-issuer": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34/lei-issuer"
+      }
+     },
+     "field-modifications": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34/field-modifications"
+      }
+     },
+     "direct-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34/direct-parent-reporting-exception"
+      }
+     },
+     "ultimate-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34/ultimate-parent-reporting-exception"
       }
      }
+    },
+    "links": {
+     "self": "https://api.gleif.org/api/v1/lei-records/335800HWLDZ2FK9YPU34"
     }
    },
    {
-    "id": "984500ZBCG1479D6A424",
     "type": "lei-records",
+    "id": "984500ZBCG1479D6A424",
     "attributes": {
      "lei": "984500ZBCG1479D6A424",
      "entity": {
       "legalName": {
        "name": "INFOSYS LIMITED EMPLOYEES GRATUITY FUND TRUST",
        "language": "en"
+      },
+      "otherNames": [],
+      "transliteratedOtherNames": [],
+      "legalAddress": {
+       "language": "en",
+       "addressLines": [
+        "Electronics City",
+        "Hosur Road"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": "c/o INFOSYS LTD",
+       "city": "Banagalore",
+       "region": "IN-KA",
+       "country": "IN",
+       "postalCode": "560100"
+      },
+      "headquartersAddress": {
+       "language": "en",
+       "addressLines": [
+        "Electronics City",
+        "Hosur Road"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": "c/o INFOSYS LTD",
+       "city": "Banagalore",
+       "region": "IN-KA",
+       "country": "IN",
+       "postalCode": "560100"
+      },
+      "registeredAt": {
+       "id": "RA999999",
+       "other": null
+      },
+      "registeredAs": null,
+      "jurisdiction": "IN",
+      "category": "GENERAL",
+      "legalForm": {
+       "id": "W9FI",
+       "other": null
+      },
+      "associatedEntity": {
+       "lei": null,
+       "name": null
+      },
+      "status": "ACTIVE",
+      "expiration": {
+       "date": null,
+       "reason": null
+      },
+      "successorEntity": {
+       "lei": null,
+       "name": null
+      },
+      "successorEntities": [],
+      "creationDate": "1989-07-01T00:00:00Z",
+      "subCategory": null,
+      "otherAddresses": [],
+      "eventGroups": []
+     },
+     "registration": {
+      "initialRegistrationDate": "2021-03-24T14:04:22Z",
+      "lastUpdateDate": "2026-11-18T12:54:26Z",
+      "status": "ISSUED",
+      "nextRenewalDate": "2028-01-02T10:07:56Z",
+      "managingLou": "529900T8BM49AURSDO55",
+      "corroborationLevel": "ENTITY_SUPPLIED_ONLY",
+      "validatedAt": {
+       "id": "RA999999",
+       "other": null
+      },
+      "validatedAs": null,
+      "otherValidationAuthorities": []
+     },
+     "bic": null,
+     "mic": null,
+     "ocid": null,
+     "qcc": null,
+     "gem": null,
+     "permid": "5085220678",
+     "openSupplyHub": null,
+     "spglobal": [
+      "711059469"
+     ],
+     "conformityFlag": "CONFORMING"
+    },
+    "relationships": {
+     "managing-lou": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424/managing-lou"
+      }
+     },
+     "lei-issuer": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424/lei-issuer"
+      }
+     },
+     "field-modifications": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424/field-modifications"
+      }
+     },
+     "direct-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424/direct-parent-reporting-exception"
+      }
+     },
+     "ultimate-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424/ultimate-parent-reporting-exception"
       }
      }
+    },
+    "links": {
+     "self": "https://api.gleif.org/api/v1/lei-records/984500ZBCG1479D6A424"
     }
    },
    {
-    "id": "9845004713EDFEE5B742",
     "type": "lei-records",
+    "id": "9845004713EDFEE5B742",
     "attributes": {
      "lei": "9845004713EDFEE5B742",
      "entity": {
       "legalName": {
        "name": "INFOSYS EMPLOYEE WELFARE TRUST",
        "language": "en"
+      },
+      "otherNames": [],
+      "transliteratedOtherNames": [],
+      "legalAddress": {
+       "language": "en",
+       "addressLines": [
+        "Plot No. 44, Electronics City",
+        "Hosur Road"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": "c/o INFOSYS LTD",
+       "city": "Bangalore",
+       "region": "IN-KA",
+       "country": "IN",
+       "postalCode": "560100"
+      },
+      "headquartersAddress": {
+       "language": "en",
+       "addressLines": [
+        "Plot No. 44, Electronics City",
+        "Hosur Road"
+       ],
+       "addressNumber": null,
+       "addressNumberWithinBuilding": null,
+       "mailRouting": "c/o INFOSYS LTD",
+       "city": "Bangalore",
+       "region": "IN-KA",
+       "country": "IN",
+       "postalCode": "560100"
+      },
+      "registeredAt": {
+       "id": "RA999999",
+       "other": null
+      },
+      "registeredAs": null,
+      "jurisdiction": "IN",
+      "category": "GENERAL",
+      "legalForm": {
+       "id": "W9FI",
+       "other": null
+      },
+      "associatedEntity": {
+       "lei": null,
+       "name": null
+      },
+      "status": "ACTIVE",
+      "expiration": {
+       "date": null,
+       "reason": null
+      },
+      "successorEntity": {
+       "lei": null,
+       "name": null
+      },
+      "successorEntities": [],
+      "creationDate": "2015-12-23T00:00:00Z",
+      "subCategory": null,
+      "otherAddresses": [],
+      "eventGroups": []
+     },
+     "registration": {
+      "initialRegistrationDate": "2021-03-27T08:42:41Z",
+      "lastUpdateDate": "2026-11-18T12:51:47Z",
+      "status": "ISSUED",
+      "nextRenewalDate": "2027-12-31T09:21:45Z",
+      "managingLou": "529900T8BM49AURSDO55",
+      "corroborationLevel": "ENTITY_SUPPLIED_ONLY",
+      "validatedAt": {
+       "id": "RA999999",
+       "other": null
+      },
+      "validatedAs": null,
+      "otherValidationAuthorities": []
+     },
+     "bic": null,
+     "mic": null,
+     "ocid": null,
+     "qcc": null,
+     "gem": null,
+     "permid": "5080052612",
+     "openSupplyHub": null,
+     "spglobal": [
+      "711141526"
+     ],
+     "conformityFlag": "CONFORMING"
+    },
+    "relationships": {
+     "managing-lou": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742/managing-lou"
+      }
+     },
+     "lei-issuer": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742/lei-issuer"
+      }
+     },
+     "field-modifications": {
+      "links": {
+       "related": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742/field-modifications"
+      }
+     },
+     "direct-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742/direct-parent-reporting-exception"
+      }
+     },
+     "ultimate-parent": {
+      "links": {
+       "reporting-exception": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742/ultimate-parent-reporting-exception"
       }
      }
+    },
+    "links": {
+     "self": "https://api.gleif.org/api/v1/lei-records/9845004713EDFEE5B742"
     }
    }
   ]

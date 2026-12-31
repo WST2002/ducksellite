@@ -11,7 +11,7 @@ import { Produck } from '../lib/produck.js'
 loadEnv(fileURLToPath(new URL('../.env', import.meta.url)))
 if (!process.env.PRODUCK_API_KEY) throw new Error('PRODUCK_API_KEY is missing: put it in .env')
 const paid = process.env.LIVE_PAID === '1'
-const STATES = ['verified', 'unverified', 'schema mismatch', 'failed', 'not flown']
+const STATES = ['verified', 'partial match', 'unverified', 'schema mismatch', 'failed', 'not flown']
 const agent = new Agent({ produck: new Produck({ key: process.env.PRODUCK_API_KEY }) })
 const rows = []
 let requests = 0
@@ -35,7 +35,7 @@ for (const check of CHECKS) {
       if (service.access === 'locked' || service.access === 'none') assert.equal(service.flown, false, `${service.name} cannot be reached and was flown`)
       if (service.flown && service.ok) assert.ok(service.shape && Number.isInteger(service.ms), `${service.name} answered without a comparison`)
     }
-    assert.deepEqual(verdict.plan.map((step) => step.service), services.filter((service) => ['verified', 'unverified', 'schema mismatch'].includes(service.status)).map((service) => service.service).sort((a, b) => verdict.plan.findIndex((step) => step.service === a) - verdict.plan.findIndex((step) => step.service === b)), 'the order holds exactly the services that answered')
+    assert.deepEqual(verdict.plan.map((step) => step.service), services.filter((service) => ['verified', 'partial match', 'unverified', 'schema mismatch'].includes(service.status)).map((service) => service.service).sort((a, b) => verdict.plan.findIndex((step) => step.service === a) - verdict.plan.findIndex((step) => step.service === b)), 'the order holds exactly the services that answered')
     requests += of('done')[0].requests
     for (const service of services) rows.push({ need: check.label, sample: check.sample, ...service })
     console.log(`ok   ${check.id.padEnd(10)} ${verdict.line}`)

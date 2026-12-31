@@ -1,0 +1,369 @@
+{
+ "frankfurter:get:/rates": {
+  "type": "array",
+  "items": {
+   "type": "object",
+   "required": [
+    "date",
+    "base",
+    "quote",
+    "rate"
+   ],
+   "properties": {
+    "base": {
+     "type": "string"
+    },
+    "date": {
+     "type": "string",
+     "format": "date"
+    },
+    "rate": {
+     "type": "number"
+    },
+    "quote": {
+     "type": "string"
+    },
+    "providers": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ "twelve-data:get:/exchange_rate": {
+  "type": "object",
+  "required": [
+   "rate",
+   "symbol",
+   "timestamp"
+  ],
+  "properties": {
+   "rate": {
+    "type": "number",
+    "format": "double"
+   },
+   "symbol": {
+    "type": "string"
+   },
+   "timestamp": {
+    "type": "integer",
+    "format": "int64"
+   }
+  }
+ },
+ "finnhub:get:/quote": {
+  "type": "object",
+  "properties": {
+   "c": {
+    "type": "number",
+    "format": "float"
+   },
+   "d": {
+    "type": "number",
+    "format": "float"
+   },
+   "h": {
+    "type": "number",
+    "format": "float"
+   },
+   "l": {
+    "type": "number",
+    "format": "float"
+   },
+   "o": {
+    "type": "number",
+    "format": "float"
+   },
+   "dp": {
+    "type": "number",
+    "format": "float"
+   },
+   "pc": {
+    "type": "number",
+    "format": "float"
+   }
+  }
+ },
+ "twelve-data:get:/price": {
+  "type": "object",
+  "required": [
+   "price"
+  ],
+  "properties": {
+   "price": {
+    "type": "string"
+   }
+  }
+ },
+ "twelve-data:get:/quote": {
+  "type": "object",
+  "required": [
+   "change",
+   "close",
+   "datetime",
+   "fifty_two_week",
+   "high",
+   "is_market_open",
+   "low",
+   "name"
+  ],
+  "properties": {
+   "low": {
+    "type": "string"
+   },
+   "high": {
+    "type": "string"
+   },
+   "name": {
+    "type": "string"
+   },
+   "close": {
+    "type": "string"
+   },
+   "change": {
+    "type": "string"
+   },
+   "datetime": {
+    "type": "string"
+   },
+   "fifty_two_week": {
+    "type": "object",
+    "properties": {
+     "low": {
+      "type": "string"
+     },
+     "high": {
+      "type": "string"
+     },
+     "range": {
+      "type": "string"
+     },
+     "low_change": {
+      "type": "string"
+     },
+     "high_change": {
+      "type": "string"
+     },
+     "low_change_percent": {
+      "type": "string"
+     },
+     "high_change_percent": {
+      "type": "string"
+     }
+    }
+   },
+   "is_market_open": {
+    "type": "boolean"
+   }
+  }
+ },
+ "coingecko:get:/simple/price": {
+  "type": "object"
+ },
+ "exa:post:/search": {
+  "oneOf": [
+   {
+    "type": "object"
+   },
+   {
+    "type": "object"
+   }
+  ]
+ },
+ "tavily:post:/search": {
+  "type": "object",
+  "required": [
+   "query",
+   "results",
+   "images",
+   "response_time",
+   "answer"
+  ],
+  "properties": {
+   "query": {
+    "type": "string"
+   },
+   "usage": {
+    "type": "object"
+   },
+   "answer": {
+    "type": "string"
+   },
+   "images": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string"
+      },
+      "description": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "results": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "url": {
+       "type": "string"
+      },
+      "score": {
+       "type": "number",
+       "format": "float"
+      },
+      "title": {
+       "type": "string"
+      },
+      "images": {
+       "type": "array"
+      },
+      "content": {
+       "type": "string"
+      },
+      "favicon": {
+       "type": "string"
+      },
+      "raw_content": {
+       "type": "string"
+      },
+      "published_date": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "request_id": {
+    "type": "string"
+   },
+   "response_time": {
+    "type": "number",
+    "format": "float"
+   },
+   "auto_parameters": {
+    "type": "object"
+   }
+  }
+ },
+ "gleif:get:/lei-records": {
+  "type": "object",
+  "properties": {
+   "data": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      },
+      "links": {
+       "type": "object"
+      },
+      "attributes": {
+       "type": "object"
+      },
+      "relationships": {
+       "type": "object"
+      }
+     }
+    }
+   },
+   "meta": {
+    "type": "object",
+    "properties": {
+     "goldenCopy": {
+      "type": "object",
+      "properties": {
+       "publishDate": {
+        "type": "string",
+        "format": "date-time"
+       }
+      }
+     },
+     "pagination": {
+      "type": "object",
+      "properties": {
+       "to": {
+        "type": "integer"
+       },
+       "from": {
+        "type": "integer"
+       },
+       "total": {
+        "type": "integer"
+       },
+       "perPage": {
+        "type": "integer"
+       },
+       "lastPage": {
+        "type": "integer"
+       },
+       "currentPage": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "links": {
+    "type": "object",
+    "properties": {
+     "last": {
+      "type": "string",
+      "format": "uri"
+     },
+     "next": {
+      "type": "string",
+      "format": "uri"
+     },
+     "first": {
+      "type": "string",
+      "format": "uri"
+     }
+    }
+   }
+  }
+ },
+ "companyenrich:get:/v2/companies/autocomplete": {
+  "type": "object",
+  "required": [
+   "items"
+  ],
+  "properties": {
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "required": [
+      "id",
+      "domain",
+      "logoUrl"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "name": {
+       "type": "string"
+      },
+      "domain": {
+       "type": "string"
+      },
+      "logoUrl": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  }
+ }
+}

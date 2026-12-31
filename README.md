@@ -20,18 +20,19 @@ Pick what your agent needs and send the ducks. A few seconds later you get a dec
 
 > **Depend on Twelve Data. Fall back to Finnhub, read by the field names it really sends: it answered the same question within 0.05%.**
 
-1. **Produck lists who can do the job.** Nothing is hardcoded: the services come from Produck's `search` at that moment.
+1. **Produck lists who can do the job.** Which services exist is not hardcoded: Produck's `search` lists them when you ask. Ducksellite carries a sample request for 16 routes; a listed service without one is shown with that reason, and not tested.
 2. **Every service gets the same sample question**, once, through Produck's `execute`.
 3. **Each live reply is compared with what the catalog says** that route returns, field by field. One generic comparer does this for every service.
 4. **Each reply is read for a real answer**, and two answers to the same question are compared.
 5. **You get the order to use**: the service to depend on, the backup, and what to avoid, each with its reason. One click copies it.
 
-Every service ends in one of four states:
+Every tested service ends in one of five states:
 
 | State | What it means |
 |---|---|
-| Verified | The reply fits the catalog and answers the sample |
-| Schema mismatch | The reply answers the sample, but under other field names than the catalog says |
+| Verified | The reply has every field the catalog declares, and answers the sample |
+| Partial match | The reply answers the sample, but some declared fields are not in it |
+| Schema mismatch | The reply answers the sample, but fewer than half of the declared fields are in it, or one has another type |
 | Unverified | The reply answers the sample, but the catalog does not say what the reply looks like |
 | Failed | The call failed, or the reply held no usable answer |
 
@@ -45,11 +46,11 @@ One run on 31 Dec 2026, every service tested once through Produck. The table sho
 |---|---|---|---|
 | Stock quote | AAPL | Twelve Data, fall back to Finnhub | Finnhub's catalog entry declares `c, d, h, l, o, dp, pc`. The live reply sends `current_price, change, high_price…`: **0 of 7 declared fields**. The two prices agree within 0.05% |
 | Company lookup | Infosys | GLEIF, fall back to CompanyEnrich | CompanyEnrich's catalog entry declares `items`, the live reply sends `companies`. GLEIF matches 20 of 20 declared fields |
-| Currency rate | 1,000 INR in JPY | Frankfurter, fall back to Twelve Data | The two rates agree within 0.267%. Twelve Data sends `currency_pair` where the catalog declares `symbol` |
+| Currency rate | 1,000 INR in JPY | Frankfurter, fall back to Twelve Data | The two rates agree within 0.267%. Twelve Data sends `currency_pair` where the catalog declares `symbol`: a partial match, and the reply that broke our own agent |
 | Web search | What is the population of Tokyo? | Tavily, fall back to Exa | Tavily sends 11 of 16 declared fields. Exa's route declares no reply shape |
 | Crypto price | bitcoin in USD | Twelve Data, fall back to CoinGecko | The two prices agree within 0.257% |
 
-The replies of that run are kept in `test/live-replies.json`, and the tests run the checks on them.
+The replies of that run are kept in `test/live-replies.json` (long texts shortened), with the reply shapes the catalog declared that day in `test/live-shapes.json`. A test recomputes every number in this table from those two files.
 
 ## How it uses Produck
 
@@ -68,7 +69,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - A service that needs its own key, or costs credits while paid flights are off, is shown and not flown, with the reason.
 - A reply that arrives but holds no usable answer (a zero price, an empty result list, another company) is not sound.
 - A service that fails, times out or is out of credits is named under "avoid", with the reason.
-- Two answers more than 1% apart are not ranked: the card says to compare both first.
+- Two answers more than 1% apart get no order: the card says to compare both first.
 - The decision says why each service got its place, and how the order is chosen. It also says what one test cannot prove: that the service will be up tomorrow.
 - A reply under other field names than the catalog declares is offered as a fallback only "read by its live field names", and the card lists both sets of names.
 - Produck's ranking of routes changes between searches, so a route a check needs is also looked up by its own path.
@@ -76,7 +77,7 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 - One check has 45 seconds in all, and the count beside the flight log is every request that was really sent.
 - Paid flights need two switches: the tick on the page and `ALLOW_PAID=1` on the server. Without the second, a public page cannot spend credits.
 
-126 tests attack these paths, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
+128 tests run the checks, the web endpoint, the page server and the MCP server against a local server that speaks the Produck MCP protocol, so they run in seconds and use no credits:
 
 ```bash
 npm test
@@ -137,7 +138,7 @@ Ducksellite is also an MCP server over stdio, so a coding agent can run the chec
 } } }
 ```
 
-The tool is `preflight`, with the fields `need` and `include_paid`. Its reply is the decision, the order to use, and what each service did:
+The tool is `preflight`, with the fields `need` and `include_paid`. Its reply is the decision, the order to use, the reason for each place, and what each service did. It starts like this:
 
 ```
 Stock quote, sample: AAPL
@@ -146,8 +147,6 @@ Order to use:
 1. twelve-data:get:/price
 2. finnhub:get:/quote (read by its live field names, not the catalog ones)
 ```
-
-A second tool, `ask_place`, answers questions about a city (weather, budget in local money, a short description) with the same find, fly and check steps.
 
 ## What is inside
 

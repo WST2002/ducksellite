@@ -51,7 +51,7 @@ test('a check without paid services flies only the free one and says why the oth
   assert.equal(fx.shape.verdict, 'match')
   assert.equal(twelve.flown, false)
   assert.equal(twelve.why, 'it costs credits and paid flights are off')
-  assert.equal(fire.why, 'listed by Produck, but none of its routes answers this question')
+  assert.equal(fire.why, 'Produck lists it for this need, but this check carries no sample request for any of its routes')
   assert.equal(seen.filter((call) => call.tool === 'execute').length, 1)
   const [verdict] = of('verdict')
   assert.equal(verdict.pick, 'frankfurter')
@@ -69,9 +69,9 @@ test('with paid services the second one is flown, compared with the catalog and 
   assert.deepEqual([verdict.pick, verdict.backup], ['frankfurter', 'twelve-data'])
   assert.ok(verdict.apart < 0.1)
   assert.match(verdict.line, /^Depend on Frankfurter\. Fall back to Twelve Data: it answered the same question within/)
-  assert.deepEqual(verdict.plan, [{ service: 'frankfurter', route: FX, status: 'verified' }, { service: 'twelve-data', route: TWELVE, status: 'verified' }])
+  assert.deepEqual(verdict.plan, [{ service: 'frankfurter', route: FX, status: 'verified' }, { service: 'twelve-data', route: TWELVE, status: 'partial match' }])
   assert.match(verdict.why[0], /^Use first: Frankfurter: its reply fits the catalog \(4 of 4 fields\); it answered the sample \(1,000 INR = 1,700 JPY\) in \d+ ms\.$/)
-  assert.match(verdict.why[1], /^Backup: Twelve Data: its reply fits the catalog \(2 of 3 fields\); it answered the sample .* in \d+ ms; its answer is [\d.]+% from the first\.$/)
+  assert.match(verdict.why[1], /^Backup: Twelve Data: its reply fits the catalog in part \(2 of 3 fields\); it answered the sample .* in \d+ ms; its answer is [\d.]+% from the first\.$/)
   assert.match(verdict.caveat, /does not prove the service will be up tomorrow/)
 })
 
@@ -102,10 +102,36 @@ const flown = (name, route, body, shape, need, ms) => {
   return { service: route.split(':')[0], name, route, flown: true, ok: true, ms, shape: compare(shape, body), answer: answer ? answer.text : false, value: answer?.value ?? null }
 }
 
+// The reply shapes the catalog declared for the same routes on the same day, as Produck's search returned them.
+const shapes = JSON.parse(readFileSync(new URL('./live-shapes.json', import.meta.url), 'utf8'))
+
+test('real replies: every comparison the README reports is recomputed from the saved reply and the saved catalog shape', () => {
+  const seen = (key) => { const made = compare(shapes[key.replace('#btc', '')], live[key]); return [made.verdict, made.present, made.declared, made.missing.join(','), made.extra.join(',')] }
+  assert.deepEqual(seen('finnhub:get:/quote'), ['drift', 0, 7, 'c,d,h,l,o,dp,pc', 'change,current_price,high_price,low_price,open_price,percent_change,previous_close,symbol'])
+  assert.deepEqual(seen('companyenrich:get:/v2/companies/autocomplete'), ['drift', 0, 1, 'items', 'companies'])
+  assert.deepEqual(seen('twelve-data:get:/exchange_rate'), ['partly', 2, 3, 'symbol', 'currency_pair'])
+  assert.deepEqual(seen('gleif:get:/lei-records').slice(0, 3), ['match', 20, 20])
+  assert.deepEqual(seen('tavily:post:/search').slice(0, 3), ['partly', 11, 16])
+  assert.deepEqual(seen('frankfurter:get:/rates'), ['partly', 4, 5, '[].providers', ''])
+  assert.deepEqual(seen('twelve-data:get:/price').slice(0, 3), ['match', 1, 1])
+  assert.equal(seen('exa:post:/search')[0], 'undeclared')
+  assert.equal(seen('coingecko:get:/simple/price')[0], 'undeclared')
+  const near = (a, b) => Math.round((Math.abs(a - b) / Math.max(a, b)) * 100000) / 1000
+  assert.equal(near(checkOf('stock').read(live['twelve-data:get:/price']).value.n, checkOf('stock').read(live['finnhub:get:/quote']).value.n), 0.05)
+  assert.equal(near(checkOf('crypto').read(live['twelve-data:get:/price#btc']).value.n, checkOf('crypto').read(live['coingecko:get:/simple/price']).value.n), 0.257)
+})
+
+test('real replies: the reply that broke our own agent, symbol declared and currency_pair sent, is not called verified', () => {
+  const body = live['twelve-data:get:/exchange_rate']
+  const twelve = { service: 'twelve-data', name: 'Twelve Data', route: TWELVE, flown: true, ok: true, ms: 3370, shape: compare(shapes[TWELVE], body), answer: 'x', value: null }
+  assert.equal(decide([twelve]).plan[0].status, 'partial match')
+  assert.equal(checkOf('packages').read({ vulns: [{ id: 'GHSA-35jh-r3h4-6jhm' }, { id: 'GHSA-29mw-wpgm-hmr9' }] }).text, '2 known vulnerabilities, first: GHSA-35jh-r3h4-6jhm')
+  assert.equal(checkOf('packages').read({}), null)
+})
+
 test('real replies: a quote sent under other field names than the catalog declares is a fallback only by its live names', () => {
-  const declared = { type: 'object', properties: { c: number, d: number, h: number, l: number, o: number, dp: number, pc: number } }
-  const finnhub = flown('Finnhub', 'finnhub:get:/quote', live['finnhub:get:/quote'], declared, 'stock', 3328)
-  const twelve = flown('Twelve Data', 'twelve-data:get:/price', live['twelve-data:get:/price'], { type: 'object', properties: { price: text } }, 'stock', 2715)
+  const finnhub = flown('Finnhub', 'finnhub:get:/quote', live['finnhub:get:/quote'], shapes['finnhub:get:/quote'], 'stock', 3328)
+  const twelve = flown('Twelve Data', 'twelve-data:get:/price', live['twelve-data:get:/price'], shapes['twelve-data:get:/price'], 'stock', 2715)
   assert.equal(finnhub.shape.verdict, 'drift')
   assert.equal(finnhub.answer, 'AAPL = 339.98 USD')
   const verdict = decide([finnhub, twelve])
