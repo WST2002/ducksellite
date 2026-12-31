@@ -234,6 +234,7 @@ const seats = new Map()
 let busy = false
 let finished = false
 let need = NEEDS[0]
+let shown = null
 
 const say = (text, kind) => { $('log').append(make('li', text, kind)); $('log').scrollTop = 1e6 }
 const ACCESS = { public: ['Free', 'free'], instant: ['Costs credits', 'credits'], locked: ['Needs your own key', 'locked'], none: ['Other purpose', 'locked'] }
@@ -336,6 +337,7 @@ const lock = (on) => {
 async function check() {
   if (busy) return
   lock(true)
+  shown = need.id
   finished = false
   reset()
   $('answers').replaceChildren()
@@ -380,6 +382,8 @@ for (const each of NEEDS) {
     need = each
     for (const other of $('needs').querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button))
     $('sample').textContent = each.sample
+    // Once a result is on screen, choosing another need checks it at once, so the cards never show a need that is not the chosen one.
+    if (shown && shown !== each.id) check()
   })
   $('needs').append(button)
 }
