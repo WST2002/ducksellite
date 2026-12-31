@@ -17,7 +17,7 @@ async function run(setup, input, options) {
   const land = await world(setup)
   const events = []
   try {
-    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 300 }) }).ask(input, (event) => events.push(event), options)
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 2000 }) }).ask(input, (event) => events.push(event), options)
   } finally {
     await land.close()
   }
@@ -213,6 +213,7 @@ test('the MCP tool does not call a correct reply an error, and does not run a ca
     assert.match(made.content[0].text, /Money: Somewhere uses INR, the currency you chose/)
     assert.equal(replies.filter((reply) => reply.error?.code === -32600).length, 1)
     assert.equal(land.seen.filter((hit) => hit.tool === 'search').length, 1)
+    assert.equal(land.seen.filter((hit) => hit.tool === 'execute').length, 1)
   } finally {
     await land.close()
   }

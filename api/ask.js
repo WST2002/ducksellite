@@ -44,7 +44,7 @@ export default async function ask(request, response) {
   try {
     input = await bodyOf(request)
   } catch {
-    return refuse(400, 'Send JSON like {"place":"Tokyo","jobs":["weather"]}')
+    return refuse(400, 'That question could not be read. Keep the place to 60 characters or fewer')
   }
   // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
   // after the settings file has been loaded.

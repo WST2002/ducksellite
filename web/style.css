@@ -83,3 +83,11 @@ main :disabled { opacity: .5; cursor: wait; }
 #log:focus-visible { outline: 2px solid var(--duck); outline-offset: 2px; }
 #place::placeholder { color: #9aa3b5; }
 #pitch, #count { margin-left: 0; padding-left: 0; }
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff; }
+  #sky, #tags, #count, #ask, footer, .again, #answers button { display: none !important; }
+  header, main { position: static; width: auto; max-height: none; overflow: visible; }
+  body *, #answers article { color: #000 !important; background: none !important; box-shadow: none !important; animation: none !important; opacity: 1 !important; }
+  #answers article { border: 1px solid #999; break-inside: avoid; }
+  #log { max-height: none; overflow: visible; }
+}

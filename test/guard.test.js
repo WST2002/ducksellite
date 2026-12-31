@@ -22,7 +22,7 @@ async function run(setup, input, agent = {}, produck = {}) {
   const land = await world(setup)
   const events = []
   try {
-    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 300, ...produck }), ...agent }).ask(input, (event) => events.push(event))
+    await new Agent({ produck: new Produck({ key: 'k', base: land.base, timeoutMs: 2000, ...produck }), ...agent }).ask(input, (event) => events.push(event))
   } finally {
     await land.close()
   }
@@ -502,4 +502,27 @@ test('the answer says who was flown before it, and a flown service is not pushed
   const lost = (await run({ search: (goal) => (goal.includes('coordinates') ? [service('geo', GEO)] : [unread('u1'), unread('u2'), unread('u3'), unread('u4'), service('om', SKY)]), routes: { [GEO]: { body: spot }, [SKY]: { status: 503 } } }, { place: 'Tokyo', jobs: ['weather'] })).of('nobody', 'weather')[0]
   assert.equal(lost.tried[0], 'om: error 503')
   assert.equal(lost.tried.length, 4)
+})
+
+test('a system clock that steps back does not stretch the time of a question', async () => {
+  const land = await router(() => {})
+  const real = Date.now
+  const started = real()
+  try {
+    Date.now = () => started - 60000
+    const events = await land.ask({ patienceMs: 400 }, { timeoutMs: 5000 })
+    assert.equal(events.find((event) => event.type === 'nobody').why, 'Ran out of time')
+    assert.ok(real() - started < 3000)
+  } finally {
+    Date.now = real
+    await land.close()
+  }
+})
+
+test('the page of a place may carry its region, a city or province word, or odd marks in its name', () => {
+  const read = (name, title) => PILOTS[WIKI].read({ type: 'standard', title, extract: `${title} is a place people visit.`, coordinates: { lat: 10, lon: 10 } }, { spot: { name, lat: 10, lon: 10 } })
+  for (const [name, title] of [["St. John's", "St. John's, Newfoundland and Labrador"], ['Winston-Salem', 'Winston-Salem, North Carolina'], ["Coeur d'Alene", "Coeur d'Alene, Idaho"], ['Phuket', 'Phuket province'], ['Quebec', 'Quebec City'], ['Vatican', 'Vatican City'], ['Washington', 'Washington, D.C.'], ['Washington D.C.', 'Washington, D.C.'], ['Zurich', 'Zürich'], ['Georgia', 'Georgia (country)'], ['Frankfurt am Main', 'Frankfurt']]) assert.ok(read(name, title), title)
+  for (const [name, title] of [['Tokyo', 'Tokyo Tower'], ['York', 'New York'], ['Paris', 'Paris Hilton'], ['Tokyo', 'Tokyo City Hall'], ['Frankfurt am Main', 'Fra']]) assert.equal(read(name, title), null, title)
+  assert.ok(PILOTS[WIKI].read({ title: 'Tokyo', extract: 'Tokyo, which usually refers to the 23 wards, is the capital of Japan.', coordinates: { lat: 10, lon: 10 } }, { spot: { name: 'Tokyo', lat: 10, lon: 10 } }))
+  assert.equal(PILOTS[HUB].read({ total_count: 3, incomplete_results: 'true', items: [{ full_name: 'a/tokyo' }] }), null)
 })

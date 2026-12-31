@@ -39,8 +39,8 @@ A reply is shown only when it passes the check for its job. For example:
 - coordinates outside the globe are refused
 - an exchange rate for the wrong currency pair, or one too small or too large to be real, is refused
 - a count above zero that comes with no example, or a count of zero that comes with examples, is refused
-- a page that only lists several meanings of a name, one with another title, or one that is not about a place near the one found (a film or a namesake town) is not taken as the description
-- a forecast for other coordinates or in another unit, an exchange rate from another month, and a search the service says it did not finish are refused
+- a page that only lists several meanings of a name, one whose title is not the name of the place, or one that is not about a place near the one found (a film or a namesake town) is not taken as the description
+- a forecast for other coordinates or in another unit, an exchange rate more than ten days old, and a search the service says it did not finish are refused
 - each job flies only its own kind of route, so a service Produck lists for one job can never answer another
 - a malformed entry in Produck's own list costs that one service, never the whole answer
 - a service that is out of credits, not allowed, silent or broken is marked failed, and a card that got no answer says who was tried and why, or that Produck lists nothing the agent can fly for it
