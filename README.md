@@ -82,6 +82,14 @@ One check runs up to five services at once. Eleven needs are built in: currency 
 npm test
 ```
 
+The same checks also run against the real Produck router, free services only, and stop with an error if any check does not end in a decision or a wrong key is not reported as one:
+
+```bash
+npm run live
+```
+
+The last run is written to [docs/live-run.md](docs/live-run.md): 11 of 11 checks ended in a decision, in 20 requests.
+
 ## Run it
 
 You need Node.js 20.12 or newer and a Produck API key from https://agentic.tryproduck.com/quickstart
@@ -155,6 +163,7 @@ A second tool, `ask_place`, answers questions about a city (weather, budget in l
 | `web/` | Planet Duck, one duck per service, cards, decision and flight log |
 | `mcp.js` | The MCP server for agents |
 | `support/world.js`, `test/` | Local Produck stand-in, the kept real replies and the tests |
+| `live/run.mjs`, `docs/live-run.md` | The run against the real router, and what it saw |
 
 ## Credits
 
