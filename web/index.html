@@ -17,8 +17,16 @@
   <p id="count">Loading the orbit…</p>
 </header>
 <main>
+  <section id="what" aria-label="What this is">
+    <p><b>Building an agent on Produck?</b> Test an API here before your code depends on it.</p>
+    <ol>
+      <li>Pick what your agent needs.</li>
+      <li>One duck flies every service Produck lists for it, with the same sample question.</li>
+      <li>You get a decision: which service to depend on, which to fall back to, and where a live reply differs from what the catalog says.</li>
+    </ol>
+  </section>
   <form id="ask">
-    <fieldset id="needs"><legend>What will your agent depend on?</legend></fieldset>
+    <fieldset id="needs"><legend>What does your agent need?</legend></fieldset>
     <p id="asks">Every service is asked the same sample: <b id="sample"></b></p>
     <label class="tick"><input type="checkbox" id="paid"> Also fly services that cost credits</label>
     <div class="row"><button id="go">Send the ducks</button></div>

@@ -116,3 +116,8 @@ main :disabled { opacity: .5; cursor: wait; }
 #answers article small { display: block; margin-top: 6px; overflow-wrap: anywhere; }
 #answers .shape.warn { color: var(--duck); }
 #answers article.care { border-left: 3px solid var(--duck); }
+#what { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; font-size: 13px; line-height: 1.45; }
+#what p { margin: 0 0 6px; font-size: 14px; }
+#what ol { margin: 0; padding-left: 18px; color: var(--dim); }
+#what li + li { margin-top: 3px; }
+#answers .hint { font-size: 13px; color: var(--dim); }

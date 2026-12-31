@@ -245,7 +245,7 @@ const few = (list) => list.slice(0, 4).map((name) => name.replace(/^\[\]\./, '')
 function shapeLine(shape) {
   if (shape.verdict === 'undeclared') return ['The catalog declares no reply shape for this route, so there is nothing to hold the reply against.', 'plain']
   const counted = `${shape.present} of ${shape.declared} declared fields`
-  if (shape.verdict === 'match') return [`Reply matches the catalog: ${counted}.`, 'good']
+  if (shape.verdict === 'match') return [`Reply matches the catalog: all ${shape.declared} declared fields are there.`, 'good']
   if (shape.verdict === 'partly') return [`Reply mostly matches the catalog: ${counted}. Not in this reply: ${few(shape.missing)}.${shape.extra.length ? ` Not declared: ${few(shape.extra)}.` : ''}`, 'plain']
   return [`Reply does not match the catalog: ${shape.wrong[0] ?? counted}.${shape.missing.length ? ` Declared but absent: ${few(shape.missing)}.` : ''}${shape.extra.length ? ` Sent instead: ${few(shape.extra)}.` : ''}`, 'bad']
 }
@@ -276,6 +276,7 @@ function verdictCard(e) {
   const article = make('article', '', 'verdict')
   article.dataset.order = '0'
   article.append(make('h2', `Decision · ${e.label}`), make('p', e.line, 'line'))
+  if (e.pick) article.append(make('p', e.backup ? 'Use them in this order. If the first one fails, your agent moves to the next.' : 'Only one service passed, so your agent has nothing to move to if it fails.', 'hint'))
   for (const each of e.care) article.append(make('p', `${each.name}: the catalog declares ${few(each.declared)}, the live reply sends ${few(each.sent)}. Code written from the catalog reads nothing.`, 'shape warn'))
   for (const each of e.avoid) article.append(make('p', `Avoid ${each.name} for now: ${each.why}.`, 'shape bad'))
   if (e.plan.length) {
