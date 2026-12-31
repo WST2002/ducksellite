@@ -1,6 +1,7 @@
 import { Agent, problemWith } from '../lib/agent.js'
 import { Limiter } from '../lib/limit.js'
 import { Produck } from '../lib/produck.js'
+import { checkOf } from '../lib/checks.js'
 
 let limiter
 let agent
@@ -21,7 +22,7 @@ async function bodyOf(request) {
   }
   const parsed = JSON.parse(raw)
   if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded }
+  return { place: parsed.place, jobs: parsed.jobs, amount: parsed.amount, currency: parsed.currency, grounded: parsed.grounded, need: parsed.need, paid: parsed.paid }
 }
 
 // Only this page may ask. JSON as the content type makes a browser check first before another site can send.
@@ -58,7 +59,8 @@ export default async function ask(request, response) {
   // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
   // after the settings file has been loaded.
   limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
-  const problem = problemWith(input)
+  const checking = typeof input.need === 'string'
+  const problem = checking ? (checkOf(input.need) ? null : 'Choose what to check') : problemWith(input)
   if (problem) return refuse(400, problem)
   const full = limiter.refusal(caller(request))
   if (full) return refuse(429, full)
@@ -70,6 +72,9 @@ export default async function ask(request, response) {
   let open = true
   response.on('close', () => (open = false))
   response.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
-  await agent.ask(input, (event) => open && response.write(`${JSON.stringify(event)}\n`), { alive: () => open })
+  // Services that cost credits are flown only when the server allows it and the visitor asked for it.
+  const send = (event) => open && response.write(`${JSON.stringify(event)}\n`)
+  if (checking) await agent.check({ need: input.need, paid: input.paid === true && process.env.ALLOW_PAID === '1' }, send, { alive: () => open })
+  else await agent.ask(input, send, { alive: () => open })
   response.end()
 }

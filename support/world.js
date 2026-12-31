@@ -26,11 +26,12 @@ export async function world({ search = {}, routes = {} } = {}) {
         if (!shaped(list ?? [])) return send({ result: list, error: null })
         const produck = {
           search: async (asked, { provider, limit } = {}) => {
-            if (asked !== goal || !Number.isInteger(limit)) throw new Error('search needs the goal and a limit')
+            // A route may also be looked up by its own words, for one provider.
+            if ((asked !== goal && !provider) || !Number.isInteger(limit)) throw new Error('search needs the goal and a limit')
             if (!provider) return { providers: (list ?? []).slice(0, limit).map(({ id: service, name }) => ({ id: service, name })) }
             const service = list.find((entry) => entry.id === provider)
             if (service.unread) throw new Error('this provider could not be searched')
-            return { candidates: service.routes.slice(0, limit).map((route) => ({ routeId: route.id, auth_status: 'public' })) }
+            return { candidates: service.routes.slice(0, limit).map((route) => ({ routeId: route.id, auth_status: route.access ?? 'public', verified2xxCount: route.proven ?? 0, card: { requiredParams: route.needs ?? [], response: route.shape ?? null } })) }
           }
         }
         return run(code, produck).then((result) => send({ result, error: null }), (error) => send({ result: null, error: String(error.message) }))
