@@ -4,7 +4,7 @@
 
 **Try it:** https://ducksellite.vercel.app
 
-> **Paid checks are on for judging.** On the public page, tick "Also fly services that cost credits" to test both services of a need with a real call. Each visitor can run **20 checks a day**, and a paid reply is kept for 30 minutes, so the same check is not paid for twice. "See the recorded real run" shows the same comparison without sending anything.
+> **Paid checks are on for judging.** On the public page, tick "Also fly services that cost credits" to test both services of a need with a real call. Each visitor can run **50 checks a day**, and a paid reply is kept for 30 minutes, so the same check is not paid for twice. "See the recorded real run" shows the same comparison without sending anything.
 
 ![Ducksellite: the catalog says one thing, the real reply says another. Send a duck first.](docs/poster.png)
 
@@ -136,7 +136,7 @@ Open http://localhost:4320
 | `ALLOW_PAID` | Set to `1` to let a check fly services that cost credits | not set |
 | `PORT` | Port of the page | `4320` |
 | `HOST` | Address the server listens on | `127.0.0.1` |
-| `ASKS_PER_VISITOR_DAY` | Checks one visitor may run in a day (the public page sets `20`) | `150` |
+| `ASKS_PER_VISITOR_DAY` | Checks one visitor may run in a day (the public page sets `50`) | `150` |
 | `ASKS_PER_MINUTE` | Checks all visitors together may run in a minute (one visitor: 12 a minute) | `60` |
 | `ASKS_PER_DAY` | Checks all visitors together may run in a day | `3000` |
 | `PRODUCK_MCP_URL` | Address of the Produck MCP router | Produck's own |
