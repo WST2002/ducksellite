@@ -241,6 +241,8 @@ test('the caps count a minute as a minute and a day as a day', () => {
   assert.equal(day.refusal('b', mid + 3600000), SPENT)
   assert.equal(day.refusal('b', mid + 24 * 3600000), null)
   assert.equal(new Limiter().perCallerDay, 150)
+  assert.equal(new Limiter({ perCallerDay: '20' }).perCallerDay, 20)
+  assert.equal(new Limiter({ perCallerDay: 'many' }).perCallerDay, 150)
   const many = new Limiter({ perCaller: 99, perCallerDay: 1, perMinute: '99999', perDay: '99999' })
   assert.equal(many.refusal('greedy', mid), null)
   for (let i = 0; i < 50; i += 1) many.refusal(`other${i}`, mid + i)

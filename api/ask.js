@@ -49,7 +49,7 @@ export default async function ask(request, response) {
   }
   // A question the agent will refuse anyway reaches no service, so it is not counted. The caps are read here,
   // after the settings file has been loaded.
-  limiter ??= new Limiter({ perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
+  limiter ??= new Limiter({ perCallerDay: process.env.ASKS_PER_VISITOR_DAY, perMinute: process.env.ASKS_PER_MINUTE, perDay: process.env.ASKS_PER_DAY })
   const probing = input.route !== undefined
   if (!probing && !checkOf(input.need)) return refuse(400, 'Choose what to check')
   const full = limiter.refusal(caller(request))
