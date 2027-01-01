@@ -4,7 +4,8 @@
 
 **Try it:** https://ducksellite.vercel.app
 
-> **Paid checks are on for judging.** On the public page, tick "Also fly services that cost credits" to test both services of a need with a real call. Each visitor can run **50 checks a day**, and a paid reply is kept for 30 minutes, so the same check is not paid for twice. "See the recorded real run" shows the same comparison without sending anything.
+> [!IMPORTANT]
+> **Paid checks are on for judging.** On the public page, tick "Also fly services that cost credits" to test both services of a need with a real call. **Each visitor can run 50 checks a day**: this cap keeps the credits from running out while judging is on. A paid reply is kept for 30 minutes, so the same check is not paid for twice. "See the recorded real run" shows the same comparison without sending anything.
 
 ![Ducksellite: the catalog says one thing, the real reply says another. Send a duck first.](docs/poster.png)
 
