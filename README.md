@@ -2,6 +2,8 @@
 
 **Send a duck first. A preflight check for the APIs your agent is about to depend on.**
 
+**Try it:** https://ducksellite.vercel.app
+
 ![Ducksellite: the catalog says one thing, the real reply says another. Send a duck first.](docs/poster.png)
 
 ## The problem
